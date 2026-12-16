@@ -4,10 +4,11 @@ from openai import OpenAI, api_key
 
 load_dotenv()
 
-client = OpenAI(
-    api_key=api_key or os.getenv("LLM_API_KEY"),
-    base_url=os.getenv("LLM_BASE_URL") or "https://api.deepseek.com",
-)
+def get_client(api_key=None):
+    return OpenAI(
+        api_key=api_key or os.getenv("LLM_API_KEY"),
+        base_url=os.getenv("LLM_BASE_URL") or "https://api.deepseek.com",
+    )
 
 
 def generate_sql(question, schema_text, history=None, api_key=None):
@@ -31,8 +32,9 @@ Rules:
 Question: {question}
 SQL:
 """
+    client = get_client(api_key)
     response = client.chat.completions.create(
-        model=os.getenv("LLM_MODEL"),
+        model=os.getenv("LLM_MODEL") or "deepseek-flash",
         messages=[{"role": "user", "content": prompt}],
         temperature=0,
     )
@@ -56,6 +58,7 @@ Return only one corrected SELECT query, nothing else.
 No markdown, no explanation, no semicolon at end.
 SQL:
 """
+    client = get_client(api_key)
     response = client.chat.completions.create(
         model=os.getenv("LLM_MODEL") or "deepseek-flash",
         messages=[{"role": "user", "content": prompt}],
