@@ -47,6 +47,10 @@ if uploaded is not None:
     st.subheader("Ask a question")
     question = st.chat_input("Ask a question about your data")
 
+if not user_api_key and not os.getenv("LLM_API_KEY"):
+    st.warning("Enter your DeepSeek API key in sidebar to ask questions.")
+    st.stop()
+
 if question:
         schema_text = ", ".join(
             f"{col} {dtype}" for col, dtype in cleaned_df.dtypes.items()
