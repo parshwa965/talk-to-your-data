@@ -14,6 +14,12 @@ from src.charts import make_chart
 
 st.set_page_config(page_title="Talk to Your Data", layout="wide")
 st.title("Talk to Your Data")
+st.sidebar.header("Settings")
+user_api_key = st.sidebar.text_input(
+    "Your DeepSeek API key (optional locally)",
+    type="password",
+    help="Key stays in this session only. Locally, .env key is used if this is empty.",
+)
 st.write("Upload a CSV and ask questions in plain English.")
 
 uploaded = st.file_uploader("Upload your CSV file", type=["csv"])
@@ -49,7 +55,7 @@ if question:
         followup_starts = ("now", "and", "only", "also", "what about", "how about")
         history = st.session_state.get("last_qa") if q_lower.startswith(followup_starts) else None
         with st.spinner("Thinking... generating SQL"):
-            sql = generate_sql(question, schema_text, history=history)
+            sql = generate_sql(question, schema_text, history=history, api_key=user_api_key or None)
         st.write("Generated SQL:")
         st.code(sql, language="sql")
 
@@ -59,7 +65,7 @@ if question:
                 result = run_query(cleaned_df, checked_sql)
             except Exception as e:
                 st.warning("First SQL failed. Asking AI to fix it once...")
-                fixed_sql = fix_sql(question, schema_text, checked_sql, str(e))
+                fixed_sql = fix_sql(question, schema_text, checked_sql, str(e), api_key=user_api_key or None)
                 is_safe2, checked_sql = validate_sql(fixed_sql)
                 if not is_safe2:
                     st.error(f"Fixed SQL blocked for safety: {checked_sql}")

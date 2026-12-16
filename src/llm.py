@@ -1,16 +1,16 @@
 import os
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import OpenAI, api_key
 
 load_dotenv()
 
 client = OpenAI(
-    api_key=os.getenv("LLM_API_KEY"),
-    base_url=os.getenv("LLM_BASE_URL"),
+    api_key=api_key or os.getenv("LLM_API_KEY"),
+    base_url=os.getenv("LLM_BASE_URL") or "https://api.deepseek.com",
 )
 
 
-def generate_sql(question, schema_text, history=None):
+def generate_sql(question, schema_text, history=None, api_key=None):
     history_text = ""
     if history:
         history_text = f"Previous question: {history[0]}\nPrevious SQL: {history[1]}\nIf new question is a follow-up, combine it with previous SQL."
@@ -38,7 +38,7 @@ SQL:
     )
     return response.choices[0].message.content.strip()
 
-def fix_sql(question, schema_text, failed_sql, error_text):
+def fix_sql(question, schema_text, failed_sql, error_text, api_key=None):
     prompt = f"""
 You are a SQL expert for DuckDB.
 Table name is: data
@@ -57,7 +57,7 @@ No markdown, no explanation, no semicolon at end.
 SQL:
 """
     response = client.chat.completions.create(
-        model=os.getenv("LLM_MODEL"),
+        model=os.getenv("LLM_MODEL") or "deepseek-flash",
         messages=[{"role": "user", "content": prompt}],
         temperature=0,
     )
