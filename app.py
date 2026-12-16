@@ -31,6 +31,7 @@ user_api_key = st.sidebar.text_input(
 st.write("Upload a CSV and ask questions in plain English.")
 
 uploaded = st.file_uploader("Upload your CSV file", type=["csv"])
+question = None
 
 if uploaded is not None:
     try:
@@ -55,7 +56,7 @@ if uploaded is not None:
     st.subheader("Ask a question")
     question = st.chat_input("Ask a question about your data")
 
-if not user_api_key and not (provider == "deepseek" and os.getenv("LLM_API_KEY")):
+if question and not user_api_key and not (provider == "deepseek" and os.getenv("LLM_API_KEY")):
     st.warning(f"Enter your {provider_label.split()[0]} API key in sidebar to ask questions.")
     st.stop()
 
@@ -93,5 +94,5 @@ if question:
                 st.plotly_chart(chart)
         else:
             st.error(f"Blocked for safety: {checked_sql}")
-else:
-    st.info("No file yet. Try data/sample_sales_dirty.csv to see dirty data.")
+if uploaded is None:
+    st.info("No file yet. Upload a CSV to start.")
