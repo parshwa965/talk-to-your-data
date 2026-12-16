@@ -16,10 +16,17 @@ from src.charts import make_chart
 st.set_page_config(page_title="Talk to Your Data", layout="wide")
 st.title("Talk to Your Data")
 st.sidebar.header("Settings")
+provider_label = st.sidebar.selectbox(
+    "AI provider",
+    ["Gemini (free key)", "DeepSeek"],
+)
+provider = "gemini" if provider_label.startswith("Gemini") else "deepseek"
+if provider == "gemini":
+    st.sidebar.caption("Free key: aistudio.google.com/apikey → Create API key")
 user_api_key = st.sidebar.text_input(
-    "Your DeepSeek API key (optional locally)",
+    f"Your {provider_label.split()[0]} API key",
     type="password",
-    help="Key stays in this session only. Locally, .env key is used if this is empty.",
+    help="Key stays in this session only, never stored.",
 )
 st.write("Upload a CSV and ask questions in plain English.")
 
@@ -48,8 +55,8 @@ if uploaded is not None:
     st.subheader("Ask a question")
     question = st.chat_input("Ask a question about your data")
 
-if not user_api_key and not os.getenv("LLM_API_KEY"):
-    st.warning("Enter your DeepSeek API key in sidebar to ask questions.")
+if not user_api_key and not (provider == "deepseek" and os.getenv("LLM_API_KEY")):
+    st.warning(f"Enter your {provider_label.split()[0]} API key in sidebar to ask questions.")
     st.stop()
 
 if question:
@@ -60,7 +67,7 @@ if question:
         followup_starts = ("now", "and", "only", "also", "what about", "how about")
         history = st.session_state.get("last_qa") if q_lower.startswith(followup_starts) else None
         with st.spinner("Thinking... generating SQL"):
-            sql = generate_sql(question, schema_text, history=history, api_key=user_api_key or None)
+            sql = generate_sql(question, schema_text, history=history, api_key=user_api_key or None, provider=provider)
         st.write("Generated SQL:")
         st.code(sql, language="sql")
 
@@ -70,7 +77,7 @@ if question:
                 result = run_query(cleaned_df, checked_sql)
             except Exception as e:
                 st.warning("First SQL failed. Asking AI to fix it once...")
-                fixed_sql = fix_sql(question, schema_text, checked_sql, str(e), api_key=user_api_key or None)
+                fixed_sql = fix_sql(question, schema_text, checked_sql, str(e), api_key=user_api_key or None, provider=provider)
                 is_safe2, checked_sql = validate_sql(fixed_sql)
                 if not is_safe2:
                     st.error(f"Fixed SQL blocked for safety: {checked_sql}")

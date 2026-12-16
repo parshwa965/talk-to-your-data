@@ -4,14 +4,29 @@ from openai import OpenAI, api_key
 
 load_dotenv()
 
-def get_client(api_key=None):
+PROVIDERS = {
+    "gemini": {
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "model": "gemini-3.5-flash-lite",
+    },
+    "deepseek": {
+        "base_url": "https://api.deepseek.com",
+        "model": "deepseek-flash",
+    },
+}
+
+def get_client(api_key=None, provider="deepseek"):
+    cfg = PROVIDERS.get(provider, PROVIDERS["deepseek"])
     return OpenAI(
         api_key=api_key or os.getenv("LLM_API_KEY"),
-        base_url=os.getenv("LLM_BASE_URL") or "https://api.deepseek.com",
+        base_url=cfg["base_url"],
     )
 
+def get_model(provider="deepseek"):
+    return PROVIDERS.get(provider, PROVIDERS["deepseek"])["model"]
 
-def generate_sql(question, schema_text, history=None, api_key=None):
+
+def generate_sql(question, schema_text, history=None, api_key=None, provider="deepseek"):
     history_text = ""
     if history:
         history_text = f"Previous question: {history[0]}\nPrevious SQL: {history[1]}\nIf new question is a follow-up, combine it with previous SQL."
@@ -32,15 +47,15 @@ Rules:
 Question: {question}
 SQL:
 """
-    client = get_client(api_key)
+    client = get_client(api_key, provider)
     response = client.chat.completions.create(
-        model=os.getenv("LLM_MODEL") or "deepseek-flash",
+        model=get_model(provider),
         messages=[{"role": "user", "content": prompt}],
         temperature=0,
     )
     return response.choices[0].message.content.strip()
 
-def fix_sql(question, schema_text, failed_sql, error_text, api_key=None):
+def fix_sql(question, schema_text, failed_sql, error_text, api_key=None, provider="deepseek"):
     prompt = f"""
 You are a SQL expert for DuckDB.
 Table name is: data
@@ -58,9 +73,9 @@ Return only one corrected SELECT query, nothing else.
 No markdown, no explanation, no semicolon at end.
 SQL:
 """
-    client = get_client(api_key)
+    client = get_client(api_key, provider)
     response = client.chat.completions.create(
-        model=os.getenv("LLM_MODEL") or "deepseek-flash",
+        model=get_model(provider),
         messages=[{"role": "user", "content": prompt}],
         temperature=0,
     )
