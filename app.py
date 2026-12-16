@@ -1,0 +1,79 @@
+"""Talk to Your Data — Streamlit UI.
+
+Day 1 scope: upload a CSV and preview it.
+Later: profiling report, cleaning report, chat, charts, forecasting.
+"""
+import pandas as pd
+import streamlit as st
+from src.profiling import profile_dataframe
+from src.cleaning import clean_dataframe
+from src.llm import generate_sql, fix_sql
+from src.validator import validate_sql
+from src.query import run_query
+from src.charts import make_chart
+
+st.set_page_config(page_title="Talk to Your Data", layout="wide")
+st.title("Talk to Your Data")
+st.write("Upload a CSV and ask questions in plain English.")
+
+uploaded = st.file_uploader("Upload your CSV file", type=["csv"])
+
+if uploaded is not None:
+    try:
+        df = pd.read_csv(uploaded)
+    except Exception as e:
+        st.error(f"Could not read this file: {e}")
+        st.stop()
+
+    st.success(f"Loaded {len(df)} rows and {len(df.columns)} columns.")
+    st.dataframe(df.head(20))
+
+
+    with st.expander("Data profile (original)"):
+        st.write(profile_dataframe(df))
+    cleaned_df, cleaning_report = clean_dataframe(df)
+    st.subheader("Cleaning report")
+    st.write(cleaning_report)
+    st.write(f"Rows after cleaning: {len(cleaned_df)}")
+    st.dataframe(cleaned_df.head(20))
+    with st.expander("Cleaned data profile"):
+        st.write(profile_dataframe(cleaned_df))
+    st.subheader("Ask a question")
+    question = st.chat_input("Ask a question about your data")
+
+if question:
+        schema_text = ", ".join(
+            f"{col} {dtype}" for col, dtype in cleaned_df.dtypes.items()
+        )
+        q_lower = question.strip().lower()
+        followup_starts = ("now", "and", "only", "also", "what about", "how about")
+        history = st.session_state.get("last_qa") if q_lower.startswith(followup_starts) else None
+        with st.spinner("Thinking... generating SQL"):
+            sql = generate_sql(question, schema_text, history=history)
+        st.write("Generated SQL:")
+        st.code(sql, language="sql")
+
+        is_safe, checked_sql = validate_sql(sql)
+        if is_safe:
+            try:
+                result = run_query(cleaned_df, checked_sql)
+            except Exception as e:
+                st.warning("First SQL failed. Asking AI to fix it once...")
+                fixed_sql = fix_sql(question, schema_text, checked_sql, str(e))
+                is_safe2, checked_sql = validate_sql(fixed_sql)
+                if not is_safe2:
+                    st.error(f"Fixed SQL blocked for safety: {checked_sql}")
+                    st.stop()
+                st.write("Corrected SQL:")
+                st.code(checked_sql, language="sql")
+                result = run_query(cleaned_df, checked_sql)
+            st.write("Answer:")
+            st.dataframe(result)
+            st.session_state["last_qa"] = (question, checked_sql)
+            chart = make_chart(result)
+            if chart is not None:
+                st.plotly_chart(chart)
+        else:
+            st.error(f"Blocked for safety: {checked_sql}")
+else:
+    st.info("No file yet. Try data/sample_sales_dirty.csv to see dirty data.")

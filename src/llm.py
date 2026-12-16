@@ -1,0 +1,64 @@
+import os
+from dotenv import load_dotenv
+from openai import OpenAI
+
+load_dotenv()
+
+client = OpenAI(
+    api_key=os.getenv("LLM_API_KEY"),
+    base_url=os.getenv("LLM_BASE_URL"),
+)
+
+
+def generate_sql(question, schema_text, history=None):
+    history_text = ""
+    if history:
+        history_text = f"Previous question: {history[0]}\nPrevious SQL: {history[1]}\nIf new question is a follow-up, combine it with previous SQL."
+    prompt = f"""
+You are a SQL expert for DuckDB.
+Table name is: data
+Columns:
+{schema_text}
+
+Rules:
+- Return only one SQL query, nothing else.
+- Only SELECT queries allowed.
+- No markdown, no explanation, no semicolon at end.
+- Use exact column names given above.
+- If question asks for a column/concept not in schema (like profit when only amount exists), return exactly: SELECT 'Not available in this data' AS message
+- Never rename a different column to pretend it is the asked concept.
+{history_text}
+Question: {question}
+SQL:
+"""
+    response = client.chat.completions.create(
+        model=os.getenv("LLM_MODEL"),
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0,
+    )
+    return response.choices[0].message.content.strip()
+
+def fix_sql(question, schema_text, failed_sql, error_text):
+    prompt = f"""
+You are a SQL expert for DuckDB.
+Table name is: data
+Columns:
+{schema_text}
+
+This SQL failed:
+{failed_sql}
+
+DuckDB error:
+{error_text}
+
+Original question: {question}
+Return only one corrected SELECT query, nothing else.
+No markdown, no explanation, no semicolon at end.
+SQL:
+"""
+    response = client.chat.completions.create(
+        model=os.getenv("LLM_MODEL"),
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0,
+    )
+    return response.choices[0].message.content.strip()
