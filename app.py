@@ -3,6 +3,7 @@
 Day 1 scope: upload a CSV and preview it.
 Later: profiling report, cleaning report, chat, charts, forecasting.
 """
+import os
 import pandas as pd
 import streamlit as st
 from src.profiling import profile_dataframe
