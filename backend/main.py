@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlglot import exp, parse_one
 from sqlglot.errors import SqlglotError
 
+from backend.columns import date_column, value_column
 from src.cleaning import clean_dataframe
 from src.forecasting import monthly_totals, forecast_future_months
 from src.llm import generate_sql, fix_sql
@@ -58,23 +59,24 @@ def upload(file: UploadFile):
 
 
 def series(df):
-    dates = df.select_dtypes(include=["datetime"]).columns
-    values = df.select_dtypes(include=["number"]).columns
-    if not len(dates) or not len(values):
+    date, parsed = date_column(df)
+    value = value_column(df)
+    if date is None or value is None:
         return None
-    return monthly_totals(df, dates[0], values[0]), values[0]
+    data = pd.DataFrame({"date": parsed, "amount": df[value]})
+    return monthly_totals(data), value, date
 
 
 def predict(data, months):
     if data is None:
-        raise HTTPException(422, "Forecast needs a date column named date and a numeric column.")
-    monthly, field = data
+        raise HTTPException(422, "Forecast needs a date column and a numeric value column.")
+    monthly, field, date = data
     if not 1 <= months <= 120:
         raise HTTPException(422, "Choose a horizon from 1 to 120 months.")
     result = forecast_future_months(monthly, months)
     if not result:
         raise HTTPException(422, "Forecast needs at least 12 months of history.")
-    return dict(field=field, history=table(monthly, len(monthly)),
+    return dict(field=field, date_field=date, history=table(monthly, len(monthly)),
                 future=table(pd.DataFrame(result["rows"])), mae=result["mae"],
                 model=result["model_name"])
 

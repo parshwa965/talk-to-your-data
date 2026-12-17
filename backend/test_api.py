@@ -36,8 +36,26 @@ class Pipeline(TestCase):
     def test_forecast(self):
         data = client.post("/forecast", files={"file": sample}).json()
         self.assertEqual(round(data["mae"]), 39594)
+        self.assertEqual(round(data["future"]["rows"][0][1]), 163596)
+        self.assertEqual(data["future"]["rows"][0][0][:7], "2026-01")
         answer = self.ask("Sales for March 2026", key="").json()
         self.assertEqual(answer["forecast"], data)
+
+    def test_forecast_column_priority_and_date_order(self):
+        rows = "".join(f"{m},2024-01-01,01/{m:02}/2024,12,{m*100}\n" for m in range(1, 13))
+        csv = ("Row ID,Other,Order Date,Postal Code,Sales\n" + rows + "13,2024-01-01,25/01/2024,12,50\n").encode()
+        result = client.post("/forecast", files={"file": csv}).json()
+        self.assertEqual((result["date_field"], result["field"]), ("Order Date", "Sales"))
+        self.assertEqual(result["history"]["rows"][0][1], 150)
+        future = client.post("/ask", files={"file": csv}, data={"question": "Sales in January 2025"})
+        self.assertEqual(future.json()["forecast"]["field"], "Sales")
+
+    def test_unnamed_dates_and_identifiers(self):
+        csv = ("Row ID,Period,Postal Code,Units\n" + "".join(
+            f"{m},2024-{m:02}-01,10001,{m}\n" for m in range(1, 13))).encode()
+        result = client.post("/forecast", files={"file": csv}).json()
+        self.assertEqual((result["date_field"], result["field"]), ("Period", "Units"))
+        self.assertEqual(client.post("/forecast", files={"file": b"Row ID,Sales\n1,20"}).status_code, 422)
 
     def ask(self, question="How many rows?", key="test", **previous):
         return client.post("/ask", files={"file": sample}, data={"question": question, **previous},

@@ -15,7 +15,7 @@ export async function request<T>(route:string, file:File, fields:Record<string,s
     if (route === "/simulate" && typeof payload?.detail === "string") throw Error(payload.detail);
     const detail = String(payload?.detail);
     if (detail.startsWith("Forecast needs at least")) throw Error("Short history / Use at least 12 months of data.");
-    if (detail.startsWith("Forecast needs a date")) throw Error("Forecast unavailable / Include a column named date and a numeric column.");
+    if (detail.startsWith("Forecast needs a date")) throw Error("Forecast unavailable / Include readable dates and a numeric value column.");
     if (detail.startsWith("Choose a horizon")) throw Error("Out of range / Ask for a month within the next 10 years of data.");
     if (route === "/upload") throw Error("CSV unreadable / Check headers, commas and column types.");
   }

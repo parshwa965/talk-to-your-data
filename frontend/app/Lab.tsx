@@ -9,7 +9,7 @@ import Trace from "./Trace";
 
 export type Table = {columns: string[], count: number, rows: (number|string|null)[][]};
 type Upload = {original: {rows:number}, cleaned:{rows:number}, report:string[], preview:Table};
-type Forecast = {history:Table, future:Table, mae:number, field:string, model:string};
+type Forecast = {history:Table, future:Table, mae:number, date_field:string, field:string, model:string};
 type Answer = {queries?:string[], executed_sql?:string, result?:Table, warning?:string, forecast?:Forecast};
 
 function SQL({sql, corrected}:{sql:string, corrected:boolean}) {
@@ -58,7 +58,8 @@ function Prediction({data}:{data:Forecast}) {
   const {field,model,mae,future} = data;
   const [month,estimate] = future.rows[future.count-1];
   return <>
-    <p>{model} · Monthly total of {field}</p>
+    <p>{model} · Monthly totals</p>
+    <div className="font-mono text-sm text-muted">DATE: {data.date_field} · VALUE: {field}</div>
     <dl data-tone="cyan">
       <Metric label={"Estimate / "+String(month).slice(0,7)} value={Number(estimate)}/>
       <Metric label="Mean absolute error (MAE)" value={mae}/>
