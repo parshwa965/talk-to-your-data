@@ -16,7 +16,54 @@ from src.charts import make_chart
 from src.forecasting import monthly_totals, train_and_forecast, forecast_future_months
 
 st.set_page_config(page_title="Talk to Your Data", layout="wide")
-st.title("Talk to Your Data")
+st.html("""
+<style>
+.stApp, [data-testid="stHeader"] { background: #080f20; color: #f2f6ff; }
+[data-testid="stMainBlockContainer"] {
+    max-width: 68rem;
+    padding: 4.5rem clamp(1rem, 4vw, 4rem) 3rem;
+}
+[data-testid="stSidebar"], .st-key-upload, .st-key-cleaning, .st-key-forecast, .st-key-ask {
+    background: #101c32;
+    border-color: #293953;
+    color: #f2f6ff;
+}
+.stApp :is(h1,h2,h3,label,button), .stApp [data-testid="stWidgetLabel"] { color: inherit; }
+.stApp :is([data-testid="stFileUploaderDropzoneInstructions"] span, [data-testid="stTooltipIcon"],
+           [data-testid="stExpandSidebarButton"] button), .intro { color: #b0bfd9; }
+.stApp [data-testid="stCaptionContainer"] { color: #b0bfd9; opacity: 1; }
+.stApp :is(.stSelectbox div:has(> input), [data-testid="stTextInputRootElement"], input,
+           [data-testid="stFileUploaderDropzone"], [data-testid="stChatInput"], textarea) {
+    background: #091427;
+    color: #edf4ff;
+    border-color: #415473;
+}
+.stApp [data-testid="stFileUploaderDropzone"] { border-style: dashed; padding: 1.25rem; }
+.stApp [data-testid="stFileUploaderDropzone"] button {
+    background: #66e4fa;
+    color: #071426;
+    border: none;
+    font-weight: 600;
+}
+.stApp [data-testid="stFileUploaderDropzone"] button:hover { background: #a2f2ff; }
+.stApp h3 { font-size: 1.3rem; padding: .25rem 0; }
+.stApp h1 { font-size: clamp(1.65rem, 4vw, 2.5rem); letter-spacing: -.03em; padding: 0; margin: 0; }
+.stApp .intro { margin: .4rem 0 1rem; }
+.stApp li::marker { color: #66e4fa; }
+.stApp h1::before {
+    content: "";
+    display: inline-block;
+    width: 1.28em;
+    height: 1em;
+    margin-right: .35em;
+    vertical-align: -.12em;
+    background: linear-gradient(100deg, #ff51ba, #ab82ff, #39eaff);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 51 40'%3E%3Cpath stroke='black' stroke-width='4' stroke-linecap='round' d='M2 17v6 M10 10v20 M18 2v36 M26 13v14 M34 6v28 M42 12v16 M49 18v4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+</style>
+<h1>Talk to Your Data</h1>
+<p class="intro">Upload a CSV to review changes, forecast trends and ask questions in plain English.</p>
+""")
 st.sidebar.header("Settings")
 provider_label = st.sidebar.selectbox(
     "AI provider",
@@ -30,9 +77,9 @@ user_api_key = st.sidebar.text_input(
     type="password",
     help="Key stays in this session only, never stored.",
 )
-st.write("Upload a CSV and ask questions in plain English.")
-
-uploaded = st.file_uploader("Upload your CSV file", type=["csv"])
+with st.container(key="upload", border=True):
+    st.subheader("Upload a CSV", anchor=False)
+    uploaded = st.file_uploader("Upload your CSV file", type=["csv"], label_visibility="collapsed")
 question = None
 
 if uploaded is not None:
@@ -159,4 +206,18 @@ elif question:
         else:
             st.error(f"Blocked for safety: {checked_sql}")
 if uploaded is None:
-    st.info("No file yet. Upload a CSV to start.")
+    guide, examples = st.columns(2, gap="large")
+    with guide:
+        st.subheader("How it works", anchor=False)
+        st.markdown("""
+        1. Upload a CSV and review the cleaning report.
+        2. Check the forecast if you have 12 months of data.
+        3. Add your API key in Settings to ask questions and inspect the SQL behind each answer.
+        """)
+    with examples:
+        st.subheader("Sample questions", anchor=False)
+        st.markdown("""
+        - How many rows are in the data?
+        - Which city had the highest sales?
+        - How did sales change each month?
+        """)
