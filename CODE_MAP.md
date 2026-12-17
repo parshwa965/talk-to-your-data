@@ -53,3 +53,45 @@ st.session_state["last_qa"] = (question, checked_sql), saved after every
 src/llm.py — fix_sql(question, schema_text, failed_sql, error_text)
 Same translator, but it also sees its failed SQL + DuckDB error.
 Output must pass validate_sql again before running. One attempt only.
+
+## src/llm.py — get_client(api_key, provider) [Day 4]
+- What: creates LLM client only when a question is asked, using
+  visitor's sidebar key (Gemini or DeepSeek), local .env fallback.
+- In -> Out: api_key + provider -> OpenAI-compatible client.
+- Why: client at import time crashed public app with no key;
+  lazy creation + missing-key warning. My key never in public app.
+- Can break: wrong/expired visitor key -> API error shown to user.
+
+## src/forecasting.py — monthly_totals / add_features [Day 5]
+- What: cleaned orders -> monthly totals; each month gets clues:
+  trend (growth), calendar_month (season), prev_total (momentum).
+- In -> Out: cleaned DataFrame -> 24 monthly rows -> 23 feature rows
+  (first month drops, no previous month).
+- Why: model learns monthly pattern, not single orders.
+- Can break: no date/numeric column -> app shows info, no forecast.
+
+## src/forecasting.py — train_and_forecast(monthly) [Day 5]
+- What: trains Linear Regression + Random Forest, lower MAE wins,
+  predicts next month.
+- In -> Out: monthly totals -> model name, MAE, next-month forecast.
+- Why: time-ordered split (train earlier, test last 6 unseen)
+  prevents future leakage; MAE shows honest uncertainty.
+  Result on sample: Linear Regression, MAE 39,594,
+  Jan 2026 forecast 1,63,596.
+- Can break: under 12 months history -> returns None, honest refusal;
+  festival spike/crash months raise MAE (shown, not hidden).
+
+## src/forecasting.py — forecast_future_months(monthly, months_ahead)
+- What: recursive forecast — Feb uses Jan forecast as prev_total.
+- In -> Out: monthly totals + months ahead -> rows of month+forecast,
+  model name, MAE.
+- Why: user asking future sales gets ML estimate, not empty SQL.
+- Can break: error grows further out; MAE label keeps it honest.
+
+## app.py — future-question routing [Day 5]
+- What: detects future month/year in question beyond data max date.
+- Logic: future -> ML forecast answer (no API key needed);
+  past -> LLM SQL -> validator -> DuckDB exact answer.
+- Why: chatbot answers past exactly, model predicts future.
+- Can break: month written without year, or vague 'next month'
+  wording — goes to SQL path currently.

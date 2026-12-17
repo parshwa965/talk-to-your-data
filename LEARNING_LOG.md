@@ -50,3 +50,36 @@ Lesson: eval is not for a good score, it is for finding bugs before an
 Switched from IDLE to VS Code (already installed) — Format Document
   fixes spacing, but logic still has to be read by me.
 
+Day 4 — GitHub, deployment, API-key design (16 Dec)
+Built: public GitHub repo + Streamlit Community Cloud deployment;
+  sidebar API-key input (Gemini free key default, DeepSeek option);
+  spinner, chat input, profile expanders.
+Learned: my API key must never sit in a public app — visitor pastes
+  their own key, session only. Local success can hide public bugs:
+  app crashed on Streamlit Cloud because LLM client was created at
+  import time before any key existed; locally .env masked it. Fix:
+  create client lazily inside function (get_client) + missing-key
+  warning instead of crash. Test deployed app like a first visitor:
+  no key, no file uploaded yet (found question-undefined bug that way).
+Confused: git push/pull divergence when same file changed in two
+  places — check status, pull before next commit.
+
+Day 5 — ML forecasting + future-question routing (17 Dec)
+Built: src/forecasting.py — monthly_totals (144 rows -> 24 months),
+  add_features (trend, calendar_month, prev_total; 23 rows),
+  train_and_forecast (Linear Regression vs Random Forest),
+  forecast_future_months (recursive multi-month forecast).
+  App forecast section + routing: future month/year question goes to
+  ML model, past question goes LLM -> validated SQL -> DuckDB.
+Learned: first ML model I trained myself. Time-ordered split:
+  train earlier months, test last 6 unseen months — random split
+  leaks future pattern and gives fake good score. MAE = average
+  gap between predicted and actual; MAE 39,594 means Jan 2026
+  forecast 1,63,596 is a range estimate, not exact. Linear
+  Regression beat Random Forest on this data. Less than 12 months
+  history -> honest refusal, no fake forecast. Chatbot answers
+  past exactly, model predicts future with error shown.
+Confused: MAE meaning at first; indentation — forecast block pasted
+  outside if-uploaded block ran before upload. Format Document
+  cannot fix logic indentation.
+
