@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Pulse } from "./Hero";
+import Trace from "./Trace";
 
 export type Table = {columns: string[], count: number, rows: (number|string|null)[][]};
 type Upload = {original: {rows:number}, cleaned:{rows:number}, report:string[], preview:Table};
@@ -45,8 +46,9 @@ function Prediction({data}:{data:Forecast}) {
     <p>{model} · Monthly total of {field}</p>
     <dl>
       <Metric label={"Estimate / "+String(month).slice(0,7)} value={Number(estimate)}/>
-      <Metric label="Mean absolute error" value={mae}/>
+      <Metric label="Mean absolute error (MAE)" value={mae}/>
     </dl>
+    <Trace data={data.history} future={future} mae={mae}/>
     <Grid data={future}/>
   </>;
 }
@@ -128,7 +130,7 @@ export default function Lab() {
         {problem && <p role="alert">{problem}</p>}
         {answer?.queries?.map((sql,i)=><div key={i}><h4>{i ? "Corrected SQL" : "Generated SQL"}</h4><pre>{sql}</pre></div>)}
         {answer?.warning && <p role="alert">{answer.warning}</p>}
-        {answer?.result && <><h4>Result</h4><Grid data={answer.result}/></>}
+        {answer?.result && <><h4>Result</h4><Trace data={answer.result}/><Grid data={answer.result}/></>}
         {answer?.forecast && <Prediction data={answer.forecast}/>}
       </article>
       <article className="unit">

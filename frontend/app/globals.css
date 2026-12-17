@@ -121,3 +121,15 @@ th, td, caption { padding: .85rem; border-bottom: 1px solid var(--color-rule); }
 th { color: var(--color-trace); background: #101813; position: sticky; top: 0; }
 caption { caption-side: bottom; color: var(--color-muted); text-align: right; }
 tr:hover { background: #141f18; }
+
+.trace { font: .8rem var(--font-mono); color: var(--color-muted); margin: 2rem 0; }
+.trace svg { width: 100%; height: clamp(190px,25vw,360px); cursor: crosshair; margin-block: .75rem; }
+.trace figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.trace strong { color: var(--color-trace); }
+.trace .signal { stroke-width: 1.6; }
+.trace:not(.active) svg { visibility: hidden; }
+.active rect { animation: grow .45s ease-out backwards; }
+.active .projection { animation: extend .65s .8s backwards; }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes extend { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.trace:not(.active) .signal { animation: none; }
