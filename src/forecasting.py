@@ -57,3 +57,40 @@ def train_and_forecast(monthly):
         "test_actual": test["total"].tolist(),
         "test_months": test["month"].tolist(),
     }
+
+
+def forecast_future_months(monthly, months_ahead=1):
+    if len(monthly) < 12 or months_ahead < 1:
+        return None
+
+    data = add_features(monthly)
+    features = ["trend", "calendar_month", "prev_total"]
+    split = len(data) - 6
+    train, test = data.iloc[:split], data.iloc[split:]
+
+    models = {
+        "Linear Regression": LinearRegression(),
+        "Random Forest": RandomForestRegressor(n_estimators=200, random_state=42),
+    }
+    best = None
+    for name, model in models.items():
+        model.fit(train[features], train["total"])
+        mae = mean_absolute_error(test["total"], model.predict(test[features]))
+        if best is None or mae < best["mae"]:
+            best = {"name": name, "model": model, "mae": mae}
+
+    rows = []
+    prev_total = float(monthly.iloc[-1]["total"])
+    month = monthly.iloc[-1]["month"]
+    for step in range(1, months_ahead + 1):
+        month = month + pd.DateOffset(months=1)
+        row = pd.DataFrame([{
+            "trend": len(monthly) + step - 1,
+            "calendar_month": month.month,
+            "prev_total": prev_total,
+        }])
+        value = float(best["model"].predict(row[features])[0])
+        rows.append({"month": month, "forecast": value})
+        prev_total = value
+
+    return {"model_name": best["name"], "mae": float(best["mae"]), "rows": rows}

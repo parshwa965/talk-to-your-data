@@ -4,6 +4,7 @@ Day 1 scope: upload a CSV and preview it.
 Later: profiling report, cleaning report, chat, charts, forecasting.
 """
 import os
+import re
 import pandas as pd
 import streamlit as st
 from src.profiling import profile_dataframe
@@ -12,7 +13,7 @@ from src.llm import generate_sql, fix_sql
 from src.validator import validate_sql
 from src.query import run_query
 from src.charts import make_chart
-from src.forecasting import monthly_totals, train_and_forecast
+from src.forecasting import monthly_totals, train_and_forecast, forecast_future_months
 
 st.set_page_config(page_title="Talk to Your Data", layout="wide")
 st.title("Talk to Your Data")
@@ -85,11 +86,45 @@ if uploaded is not None:
     st.subheader("Ask a question")
     question = st.chat_input("Ask a question about your data")
 
-if question and not user_api_key and not (provider == "deepseek" and os.getenv("LLM_API_KEY")):
+future_target = None
+if question and len(date_cols) > 0 and len(numeric_cols) > 0:
+    month_names = {name: i + 1 for i, name in enumerate([
+        "january", "february", "march", "april", "may", "june",
+        "july", "august", "september", "october", "november", "december",
+    ])}
+    match = re.search(
+        r"\b(" + "|".join(month_names) + r")\s+(20\d\d)\b",
+        question.lower(),
+    )
+    if match:
+        target = pd.Timestamp(year=int(match.group(2)), month=month_names[match.group(1)], day=1)
+        if target > monthly["month"].max():
+            future_target = target
+
+if question and future_target is not None:
+    months_ahead = (
+        (future_target.year - monthly["month"].max().year) * 12
+        + future_target.month - monthly["month"].max().month
+    )
+    future = forecast_future_months(monthly, months_ahead)
+    if future is None:
+        st.info("Not enough monthly history to forecast reliably (need at least 12 months).")
+    else:
+        target_row = future["rows"][-1]
+        st.subheader("Forecast answer (ML estimate)")
+        st.metric(
+            f"Estimated sales for {target_row['month'].strftime('%b %Y')}",
+            f"{target_row['forecast']:,.0f}",
+        )
+        st.write(
+            f"Model: {future['model_name']} | Average test error (MAE): {future['mae']:,.0f}. "
+            "This is a prediction from past monthly pattern, not an exact value from your data."
+        )
+        st.dataframe(pd.DataFrame(future["rows"]))
+elif question and not user_api_key and not (provider == "deepseek" and os.getenv("LLM_API_KEY")):
     st.warning(f"Enter your {provider_label.split()[0]} API key in sidebar to ask questions.")
     st.stop()
-
-if question:
+elif question:
         schema_text = ", ".join(
             f"{col} {dtype}" for col, dtype in cleaned_df.dtypes.items()
         )
