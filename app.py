@@ -29,11 +29,12 @@ st.html("""
     color: #f2f6ff;
 }
 .stApp :is(h1,h2,h3,label,button), .stApp [data-testid="stWidgetLabel"] { color: inherit; }
-.stApp :is([data-testid="stFileUploaderDropzoneInstructions"] span, [data-testid="stTooltipIcon"],
-           [data-testid="stExpandSidebarButton"] button), .intro { color: #b0bfd9; }
+.stApp :is([data-testid="stFileUploaderDropzoneInstructions"] span, [data-testid="stTooltipIcon"] *,
+           [data-testid="stExpandSidebarButton"] *, [data-testid="stCollapseSidebarButton"] *),
+.intro { color: #b0bfd9; }
 .stApp [data-testid="stCaptionContainer"] { color: #b0bfd9; opacity: 1; }
 .stApp :is(.stSelectbox div:has(> input), [data-testid="stTextInputRootElement"], input,
-           [data-testid="stFileUploaderDropzone"], [data-testid="stChatInput"], textarea) {
+           [data-testid="stFileUploaderDropzone"], [data-testid="stChatInput"] > div, textarea) {
     background: #091427;
     color: #edf4ff;
     border-color: #415473;
@@ -52,7 +53,16 @@ st.html("""
 .stApp li::marker { color: #66e4fa; }
 .stApp [data-testid="stMetricValue"] { color: #66e4fa; font-variant-numeric: tabular-nums; }
 .stApp [data-testid="stMetric"] { background: #091427; border-color: #293953; }
-.stApp [data-testid="stAlert"] { background: #f0f5ff; color: #172941; border-radius: .6rem; }
+.stApp summary { color: #c6f5ff; background: #142641; }
+.st-key-ask .stButton button {
+    background: #192e49;
+    color: #c6f5ff;
+    border: 1px solid #395778;
+    border-radius: 2rem;
+}
+.st-key-ask .stButton button:hover { border-color: #66e4fa; }
+.stApp textarea::placeholder { color: #aebed6; }
+.stApp :focus-visible { outline: 2px solid #66e4fa; outline-offset: 2px; }
 .stApp h1::before {
     content: "";
     display: inline-block;
@@ -140,8 +150,13 @@ if uploaded is not None:
             forecast.line_chart(chart_data.set_index("month")["total"])
     else:
         forecast.info("Forecast needs one date column and one numeric column.")
-    st.subheader("Ask a question")
-    question = st.chat_input("Ask a question about your data")
+    with st.container(key="ask", border=True):
+        st.subheader("Ask a question", anchor=False)
+        with st.container(horizontal=True):
+            for example in ("How many rows are there?", "Show the first 5 rows", "Which columns have missing values?"):
+                if st.button(example):
+                    question = example
+        question = st.chat_input("Ask a question about your data") or question
 
 future_target = None
 if question and len(date_cols) > 0 and len(numeric_cols) > 0:
@@ -218,7 +233,7 @@ elif question:
         else:
             st.error(f"Blocked for safety: {checked_sql}")
 if uploaded is None:
-    guide, examples = st.columns(2, gap="large")
+    guide, examples = st.columns(2)
     with guide:
         st.subheader("How it works", anchor=False)
         st.markdown("""
