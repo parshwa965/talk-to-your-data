@@ -17,11 +17,48 @@ async function request<T>(route:string, file:File, fields:Record<string,string>=
   const res = await fetch((process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000") + route,{
     method:"POST", body, headers: key ? {"X-API-Key": key} : {}, redirect:"error",
   }).catch(()=>{ throw Error("Cannot reach the lab. Check that FastAPI is running.") });
-  if (!res.ok) {
-    const error = await res.json().catch(()=>null);
-    throw Error(typeof error?.detail==="string" ? error.detail : "Request failed. Check your inputs.");
+  const payload = await res.json().catch(()=>null);
+  if (res.ok && payload) return payload;
+  if (res.status === 401) throw Error("Key missing / Enter your provider API key to generate SQL.");
+  if (res.status === 413) throw Error("File too large / Choose a CSV up to 10 MiB.");
+  if (res.status === 502) throw Error("Provider unavailable / Check your API key and quota, then retry.");
+  if (res.status === 422) {
+    const detail = String(payload?.detail);
+    if (detail.startsWith("Forecast needs at least")) throw Error("Short history / Use at least 12 months of data.");
+    if (detail.startsWith("Forecast needs a date")) throw Error("Forecast unavailable / Include a column named date and a numeric column.");
+    if (detail.startsWith("Choose a horizon")) throw Error("Out of range / Ask for a month within the next 10 years of data.");
+    if (route === "/upload") throw Error("CSV unreadable / Check headers, commas and column types.");
   }
-  return res.json();
+  throw Error("Request failed / Check your input and try again.");
+}
+
+function SQL({sql, corrected}:{sql:string, corrected:boolean}) {
+  const [status,setStatus] = useState("Copy SQL");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(sql);
+      setStatus("Copied");
+    } catch { setStatus("Select SQL to copy manually"); }
+  }
+  return <div>
+    <div className="tools"><h4>{corrected ? "Corrected SQL" : "Generated SQL"}</h4>
+      <button onClick={copy} aria-live="polite">{status}</button>
+    </div>
+    <pre>{sql}</pre>
+  </div>;
+}
+
+function download(data:Table) {
+  const csv = [data.columns,...data.rows].map(row=>row.map(value=>{
+    // Keep text that looks like a spreadsheet formula literal.
+    const prefix = typeof value === "string" && /^\s*[=+@-]/.test(value) ? "'" : "";
+    return '"' + prefix + String(value ?? "").replaceAll('"','""') + '"';
+  }).join(",")).join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+  link.download = "query-result.csv";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 
 function Grid({data,forecast=false}:{data:Table,forecast?:boolean}) {
@@ -65,7 +102,7 @@ function Prediction({data}:{data:Forecast}) {
   </>;
 }
 
-export default function Lab() {
+export default function Lab({sample}:{sample:string}) {
   const [file,setFile] = useState<File>();
   const [upload,setUpload] = useState<Upload>();
   const [forecast,setForecast] = useState<Forecast>();
@@ -102,16 +139,22 @@ export default function Lab() {
 
   return <section className="frame" id="lab">
     <div className="flex items-center justify-between"><h2>Signal lab</h2><Pulse/></div>
+    <p className="privacy">Data is processed in memory. The lab never stores your API key.</p>
     <div className="unit flex flex-wrap items-center justify-between gap-5">
       <div><h3>{file?.name || "Upload a CSV"}</h3>
         <p>Up to 10 MiB. Cleaning and forecasts work without an API key.</p></div>
+      <div className="flex flex-wrap gap-3">
+      <button className="action outline-btn" disabled={!!busy}
+        onClick={()=>load(new File([sample],"sample_sales_dirty.csv",{type:"text/csv"}))}>Load sample data</button>
       <label className="action primary relative">{file ? "Replace CSV" : "Select CSV"}
         <input className="absolute inset-0 w-full opacity-0 cursor-pointer" type="file" accept=".csv,text/csv"
           disabled={!!busy} onChange={e=>{const f=e.target.files?.[0]; if(f) load(f); e.target.value="";}}/>
       </label>
+      </div>
     </div>
     {busy && <div className="micro flex items-center gap-3" role="status">{busy}… <Pulse/></div>}
     {!upload && notice && <p role="alert">{notice}</p>}
+    {upload?.original.rows === 0 && <p role="alert">Empty CSV / Add data rows below the headers.</p>}
     {upload && <>
       <article className="unit">
         <h3 className="text-trace">Cleaning report</h3>
@@ -141,9 +184,15 @@ export default function Lab() {
           </div>
         </form>
         {problem && <p role="alert">{problem}</p>}
-        {answer?.queries?.map((sql,i)=><div key={i}><h4>{i ? "Corrected SQL" : "Generated SQL"}</h4><pre>{sql}</pre></div>)}
+        {answer?.queries?.map((sql,i)=><SQL key={i} sql={sql} corrected={i>0}/>)}
         {answer?.warning && <p role="alert">{answer.warning}</p>}
-        {answer?.result && <><h4>Result</h4><Trace data={answer.result}/><Grid data={answer.result}/></>}
+        {answer?.result && <>
+          <div className="tools"><h4>Result</h4>
+            <button onClick={()=>download(answer.result!)}>Download CSV · {answer.result.rows.length} rows</button>
+          </div>
+          {answer.result.count === 0 && <p className="privacy">No matching rows / Try a broader question.</p>}
+          <Trace data={answer.result}/><Grid data={answer.result}/>
+        </>}
         {answer?.forecast && <Prediction data={answer.forecast}/>}
       </article>
       <article className="unit">

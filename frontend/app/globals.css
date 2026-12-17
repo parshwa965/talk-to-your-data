@@ -112,7 +112,12 @@ pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .unit { padding: clamp(1.5rem,4vw,3rem) 0; border-block-start: 1px solid var(--color-rule); }
 h3 { font-size: clamp(1.5rem,3vw,2.4rem); font-weight: 600; letter-spacing: -.03em; }
 .unit p { color: var(--color-muted); max-width: 65ch; margin: .5rem 0; }
-.unit p[role=alert], #lab [role=alert] { color: var(--color-warn); padding: 1rem 0; }
+#lab [role=alert], #lab .privacy { color: var(--color-muted); font: .85rem/1.7 var(--font-mono); margin: 0 0 1rem; }
+#lab [role=alert] { color: var(--color-warn); margin: 1rem 0; }
+.tools { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 1.5rem 0 .75rem; }
+.tools h4 { margin: 0; }
+.tools button { color: var(--color-cyan); font: .85rem var(--font-mono); }
+.tools button:hover { text-decoration: underline; }
 dl { display: flex; flex-wrap: wrap; gap: 1rem 5vw; margin: 1.5rem 0; }
 dd { font: 500 clamp(1.5rem,3vw,3rem) var(--font-mono); }
 li { list-style: inside square; line-height: 1.9; }
