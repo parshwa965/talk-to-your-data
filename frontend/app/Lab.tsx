@@ -10,7 +10,7 @@ import Trace from "./Trace";
 export type Table = {columns: string[], count: number, rows: (number|string|null)[][]};
 type Upload = {original: {rows:number}, cleaned:{rows:number}, report:string[], preview:Table};
 type Forecast = {history:Table, future:Table, mae:number, field:string, model:string};
-type Answer = {queries?:string[], result?:Table, warning?:string, forecast?:Forecast};
+type Answer = {queries?:string[], executed_sql?:string, result?:Table, warning?:string, forecast?:Forecast};
 
 function SQL({sql, corrected}:{sql:string, corrected:boolean}) {
   const [status,setStatus] = useState("Copy SQL");
@@ -75,8 +75,10 @@ export default function Lab({sample}:{sample:string}) {
   const [problem,setProblem] = useState("");
   const [notice,setNotice] = useState("");
   const [question,setQuestion] = useState("");
+  const [previous,setPrevious] = useState<{previous_question:string,previous_sql:string}>();
 
   async function load(csv:File) {
+    setPrevious(undefined);
     setUpload(undefined); setForecast(undefined); setAnswer(undefined);
     setNotice(""); setProblem(""); setQuestion(""); setFile(csv);
     setBusy("Cleaning CSV");
@@ -94,9 +96,13 @@ export default function Lab({sample}:{sample:string}) {
     const form = new FormData(event.currentTarget);
     setBusy("Probing"); setProblem(""); setAnswer(undefined);
     try {
-      setAnswer(await request<Answer>("/ask",file,{
-        question:question.trim(), provider:String(form.get("provider")),
-      },String(form.get("key")).trim()));
+      const response = await request<Answer>("/ask",file,{
+        question:question.trim(), provider:String(form.get("provider")), ...previous,
+      },String(form.get("key")).trim());
+      setAnswer(response);
+      if (response.result && response.executed_sql) {
+        setPrevious({previous_question:question.trim(), previous_sql:response.executed_sql});
+      }
     } catch (e) { setProblem((e as Error).message); }
     finally { setBusy(""); }
   }
@@ -134,7 +140,7 @@ export default function Lab({sample}:{sample:string}) {
       <article className="unit">
         <h3 className="text-cyan">Ask your data</h3>
         {forecast && <p>For a forecast without a key, include a future month and year in your question.</p>}
-        <p>The provider receives your question, column names and types. A retry also sends the failed SQL and error.</p>
+        <p>The provider receives your question, column names and types. Follow-ups include the last successful question and SQL. A retry also sends the failed SQL and error.</p>
         <form onSubmit={ask}>
           <div className="flex flex-wrap gap-4">
             <label>Provider<select name="provider"><option value="gemini">Gemini</option><option value="deepseek">DeepSeek</option></select></label>

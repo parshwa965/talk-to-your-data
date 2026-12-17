@@ -2,7 +2,8 @@ export async function request<T>(route:string, file:File, fields:Record<string,s
   const body = new FormData();
   body.set("file",file);
   for (const [name,value] of Object.entries(fields)) body.set(name,value);
-  const res = await fetch((process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000") + route,{
+  const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const res = await fetch(base.replace(/\/+$/, "") + route,{
     method:"POST", signal, body, headers: key ? {"X-API-Key": key} : {}, redirect:"error",
   }).catch(()=>{ throw Error("Cannot reach the lab. Check that FastAPI is running.") });
   const payload = await res.json().catch(()=>null);

@@ -1,3 +1,5 @@
+import os
+import runpy
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
@@ -11,6 +13,20 @@ sample = Path("data/sample_sales_dirty.csv").read_bytes()
 
 
 class Pipeline(TestCase):
+    def test_health(self):
+        self.assertEqual(client.get("/health").json(), {"status": "ok"})
+
+    @patch.dict(os.environ, ALLOWED_ORIGINS="https://one.example, https://two.example/")
+    def test_cors(self):
+        configured = TestClient(runpy.run_path("backend/main.py")["app"])
+        headers = {"Origin": "https://two.example", "Access-Control-Request-Method": "POST",
+                   "Access-Control-Request-Headers": "X-API-Key"}
+        response = configured.options("/ask", headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["access-control-allow-origin"], headers["Origin"])
+        denied = configured.get("/health", headers={"Origin": "http://localhost:3000"})
+        self.assertNotIn("access-control-allow-origin", denied.headers)
+
     def test_upload(self):
         data = client.post("/upload", files={"file": sample}).json()
         self.assertEqual((data["original"]["rows"], data["cleaned"]["rows"]), (147, 144))
@@ -23,9 +39,33 @@ class Pipeline(TestCase):
         answer = self.ask("Sales for March 2026", key="").json()
         self.assertEqual(answer["forecast"], data)
 
-    def ask(self, question="How many rows?", key="test"):
-        return client.post("/ask", files={"file": sample}, data={"question": question},
+    def ask(self, question="How many rows?", key="test", **previous):
+        return client.post("/ask", files={"file": sample}, data={"question": question, **previous},
                            headers={"X-API-Key": key})
+
+    @patch("backend.main.generate_sql")
+    def test_followup(self, generate):
+        first = "Show totals by product"
+        totals = "SELECT product, SUM(amount) FROM data GROUP BY product"
+        pune = totals.replace("GROUP BY", "WHERE city = 'Pune' GROUP BY")
+        generate.side_effect = lambda *args, history, **kw: pune if history == (first, totals) else totals
+        initial = self.ask(first).json()
+        self.assertEqual(dict(initial["result"]["rows"])["Watches"], 995363)
+        previous = dict(previous_question=first, previous_sql=initial["executed_sql"])
+        result = self.ask("Now show only Pune", **previous).json()
+        self.assertEqual(result["executed_sql"], pune)
+        self.assertEqual(dict(result["result"]["rows"])["Watches"], 578992)
+
+    @patch("backend.main.generate_sql", return_value="SELECT count(*) FROM data")
+    def test_history_gate(self, generate):
+        pair = ("Sales by product", "SELECT product, sum(amount) FROM data GROUP BY product")
+        for prefix in ("  NOW", "And", "only", "ALSO", "What About", "how about", "Show sales in"):
+            with self.subTest(prefix=prefix):
+                self.ask(prefix + " Pune", previous_question=pair[0], previous_sql=pair[1])
+                expected = None if prefix == "Show sales in" else pair
+                self.assertEqual(generate.call_args.kwargs["history"], expected)
+        self.ask("Only Pune", previous_sql=pair[1])
+        self.assertIsNone(generate.call_args.kwargs["history"])
 
     @patch("backend.main.generate_sql")
     def test_key(self, generate):
@@ -45,6 +85,7 @@ class Pipeline(TestCase):
     def test_repair(self, generate, fix):
         answer = self.ask().json()
         self.assertEqual(len(answer["queries"]), 2)
+        self.assertEqual(answer["executed_sql"], fix.return_value)
         self.assertEqual(answer["result"]["rows"], [[144]])
 
 

@@ -1,5 +1,6 @@
 """Stateless adapter for the original CSV pipeline."""
 import json
+import os
 import re
 from calendar import month_name
 from decimal import Decimal
@@ -19,11 +20,17 @@ from src.query import run_query
 from src.validator import validate_sql
 
 app = FastAPI(title="Talk to Your Data")
+origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://127.0.0.1:3197"],
-    allow_methods=["POST"], allow_headers=["X-API-Key"],
+    allow_origins=[origin.strip().rstrip("/") for origin in origins if origin.strip()],
+    allow_methods=["GET", "POST"], allow_headers=["X-API-Key"],
 )
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 
 def read(file):
@@ -95,6 +102,7 @@ def checked(sql):
 @app.post("/ask")
 def ask(file: UploadFile, question: str = Form(min_length=1, max_length=2000),
         provider: Literal["gemini", "deepseek"] = Form("gemini"),
+        previous_question: str = Form(""), previous_sql: str = Form(""),
         x_api_key: str = Header(default="")):
     df = read(file)[1]
     months = list(month_name)[1:]
@@ -109,10 +117,14 @@ def ask(file: UploadFile, question: str = Form(min_length=1, max_length=2000),
 
     schema = ", ".join(f"{name} {dtype}" for name, dtype in df.dtypes.items())
     options = dict(api_key=x_api_key.strip(), provider=provider)
+    followup_starts = ("now", "and", "only", "also", "what about", "how about")
+    history = None
+    if previous_question and previous_sql and question.strip().lower().startswith(followup_starts):
+        history = (previous_question, previous_sql)
     queries = []
     for attempt in range(2):
         try:
-            sql = (generate_sql(question, schema, **options) if not attempt else
+            sql = (generate_sql(question, schema, history=history, **options) if not attempt else
                    fix_sql(question, schema, query, failure, **options))
         except Exception:
             # Provider exceptions can contain credentials.
@@ -126,7 +138,7 @@ def ask(file: UploadFile, question: str = Form(min_length=1, max_length=2000),
         except Exception as exc:
             failure = str(exc)
             continue
-        return dict(queries=queries, result=table(result))
+        return dict(queries=queries, executed_sql=query, result=table(result))
     return dict(queries=queries, warning="Query failed after one correction.")
 
 
