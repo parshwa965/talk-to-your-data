@@ -12,6 +12,7 @@ from src.llm import generate_sql, fix_sql
 from src.validator import validate_sql
 from src.query import run_query
 from src.charts import make_chart
+from src.forecasting import monthly_totals, train_and_forecast
 
 st.set_page_config(page_title="Talk to Your Data", layout="wide")
 st.title("Talk to Your Data")
@@ -52,6 +53,34 @@ if uploaded is not None:
     st.dataframe(cleaned_df.head(20))
     with st.expander("Cleaned data profile"):
         st.write(profile_dataframe(cleaned_df))
+        
+        st.subheader("Sales forecast (ML)")
+        date_cols = cleaned_df.select_dtypes(include=["datetime64[ns]", "datetime64[us]"]).columns
+        numeric_cols = cleaned_df.select_dtypes(include=["number"]).columns
+    if len(date_cols) > 0 and len(numeric_cols) > 0:
+        monthly = monthly_totals(cleaned_df, date_cols[0], numeric_cols[0])
+        forecast_result = train_and_forecast(monthly)
+        if forecast_result is None:
+            st.info("Not enough monthly history to forecast reliably (need at least 12 months).")
+        else:
+            st.write(
+                f"Model: {forecast_result['model_name']} | "
+                f"Average test error (MAE): {forecast_result['mae']:,.0f}"
+            )
+            st.metric(
+                f"Forecast for {forecast_result['next_month'].strftime('%b %Y')}",
+                f"{forecast_result['forecast']:,.0f}",
+                help="Estimate, not exact. Typical error shown above.",
+            )
+            chart_data = monthly.copy()
+            forecast_row = pd.DataFrame([{
+                "month": forecast_result["next_month"],
+                "total": forecast_result["forecast"],
+            }])
+            chart_data = pd.concat([chart_data, forecast_row], ignore_index=True)
+            st.line_chart(chart_data.set_index("month")["total"])
+    else:
+        st.info("Forecast needs one date column and one numeric column.")
     st.subheader("Ask a question")
     question = st.chat_input("Ask a question about your data")
 
