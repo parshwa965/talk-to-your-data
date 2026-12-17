@@ -20,12 +20,16 @@ body { background: var(--color-ink); color: var(--color-paper); }
 .hero { min-height: 100svh; display: flex; flex-direction: column; }
 header { height: 90px; }
 button, summary { cursor: pointer; }
+button, summary, a, form input, form select { min-height: 44px; }
+a.micro, footer a { display: inline-flex; align-items: center; }
+summary { line-height: 44px; }
+button, a { min-width: 44px; }
 a:hover, button:hover { color: var(--color-trace); }
 :focus-visible { outline: 2px solid var(--color-trace); outline-offset: 4px; }
 .action { display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 0 24px; min-height: 54px; border-radius: 6px; font-weight: 700; transition: transform .18s, background .2s; }
 .primary { background: var(--color-trace); color: var(--color-ink); }
 .primary:hover { background: #adffbc; color: var(--color-ink); }
-.outline-btn { border: 1px solid #506056; min-height: 42px; padding: 0 18px; }
+.outline-btn { border: 1px solid #506056; min-height: 44px; padding: 0 18px; }
 .outline-btn span { color: var(--color-trace); font-size: 1.2rem; }
 .display { position: relative; flex: 1; min-height: 540px; display: grid; align-items: center; isolation: isolate; border-block: 1px solid var(--color-rule); }
 .display::before, .screen {
@@ -137,7 +141,7 @@ th { background: #101813; position: sticky; top: 0; }
 caption { caption-side: bottom; color: var(--color-muted); text-align: right; }
 tr:hover { background: #141f18; }
 
-.trace { font: .8rem var(--font-mono); color: var(--color-muted); margin: 2rem 0; }
+.trace { min-width: 0; font: .8rem var(--font-mono); color: var(--color-muted); margin: 2rem 0; }
 .trace svg { width: 100%; height: clamp(190px,25vw,360px); cursor: crosshair; margin-block: .75rem; }
 .trace figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
 
@@ -161,10 +165,19 @@ tr:hover { background: #141f18; }
 @media (max-width:760px) {
   form input, form select { font-size: 16px; }
   .trace svg, .scope, .screen { cursor: auto; }
+  .trace { font-size: .75rem; }
+  .trace > div { flex-wrap: wrap; gap: .5rem; }
+  #lab .unit > .flex:has(input[type=file]) { width: 100%; }
+  #lab .unit :is(label,button).action { flex: 1 1 auto; padding-inline: .75rem; font-size: .9rem; min-height: 48px; }
+  .unit:has(input[type=file]) > div:first-child { min-width: 0; }
+  .story .screen { min-width: 0; }
   .unit form input { width: 100%; }
 }
 @media (max-width:360px) {
   .strip { gap: .5rem; }
+  header a:first-child { font-size: 14px; }
+  .outline-btn { padding-inline: 7px; }
+  #lab .action { width: 100%; }
   .toggle { padding-inline: .4rem; }
   .screen { padding: .7rem; }
 }

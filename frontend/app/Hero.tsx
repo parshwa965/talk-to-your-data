@@ -17,9 +17,9 @@ function Scope({ paused }: { paused: boolean }) {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     const mouse = matchMedia("(hover: hover) and (min-width: 761px)");
     let w = 0, h = 0, frame = 0, last = 0, x = .64, y = .36, gain = 1;
-    let visible = true, tracking = false;
+    let visible = false, tracking = false;
     const draw = (now: number) => {
-      if (!visible) return;
+      if (!visible || document.hidden) return;
       const play = !paused && !reduce.matches;
       if (play) {
         frame = requestAnimationFrame(draw);
@@ -71,8 +71,10 @@ function Scope({ paused }: { paused: boolean }) {
       tracking = true; x = e.offsetX/w; y = e.offsetY/h;
     };
     el.onpointerleave = () => { tracking = false; };
+    document.addEventListener("visibilitychange",refresh);
     resize.observe(el); view.observe(el); reduce.addEventListener("change",refresh);
     return () => {
+      document.removeEventListener("visibilitychange",refresh);
       resize.disconnect(); view.disconnect(); cancelAnimationFrame(frame);
       reduce.removeEventListener("change",refresh);
       el.onpointermove = el.onpointerleave = null;
