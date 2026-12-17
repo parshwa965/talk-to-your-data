@@ -5,6 +5,7 @@ from calendar import month_name
 from decimal import Decimal
 from typing import Literal
 
+import duckdb
 import pandas as pd
 from fastapi import FastAPI, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -86,10 +87,23 @@ def forecast(file: UploadFile, months: int = Form(3)):
     return predict(series(read(file)[1]), months)
 
 
+BLOCKED = "Blocked for safety: only read-only SELECT queries are allowed."
+
+
 def checked(sql):
-    safe, query = validate_sql(sql)
+    query = sql.strip().rstrip(";")
+    # Check statement boundaries with the execution engine. Only mask literal
+    # semicolons for the legacy validator, never for parsing or execution.
+    if ";" in query:
+        try:
+            if len(duckdb.extract_statements(query)) != 1:
+                return False, BLOCKED
+        except duckdb.Error:
+            return False, BLOCKED
+    check_text = re.sub(r"'(?:''|[^'])*'", lambda m: m[0].replace(";", " "), query)
+    safe, _ = validate_sql(check_text)
     if not safe:
-        return False, query
+        return False, BLOCKED
     # SELECT alone can still read files through DuckDB table functions.
     try:
         tree = parse_one(query, dialect="duckdb")
@@ -99,7 +113,7 @@ def checked(sql):
             return True, query
     except SqlglotError:
         pass
-    return False, "Only supported SELECT expressions on the uploaded data are allowed."
+    return False, BLOCKED
 
 
 @app.post("/ask")
@@ -118,6 +132,9 @@ def ask(file: UploadFile, question: str = Form(min_length=1, max_length=2000),
     if not x_api_key.strip():
         raise HTTPException(401, "Enter your provider API key to generate SQL.")
 
+    if re.match(r"^\s*(?:please\s+)?(?:delete|drop|update)\b", question, re.I):
+        return dict(queries=[], warning=BLOCKED)
+
     schema = ", ".join(f"{name} {dtype}" for name, dtype in df.dtypes.items())
     options = dict(api_key=x_api_key.strip(), provider=provider)
     followup_starts = ("now", "and", "only", "also", "what about", "how about")
@@ -135,7 +152,7 @@ def ask(file: UploadFile, question: str = Form(min_length=1, max_length=2000),
         queries.append(sql)
         safe, query = checked(sql)
         if not safe:
-            return dict(queries=queries, warning=f"Blocked for safety: {query}")
+            return dict(queries=queries, warning=query)
         try:
             result = run_query(df, query)
         except Exception as exc:

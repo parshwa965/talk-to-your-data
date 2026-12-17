@@ -98,9 +98,28 @@ class Pipeline(TestCase):
 
     @patch("backend.main.generate_sql")
     def test_block(self, generate):
-        for query in ("DELETE FROM data", "SELECT * FROM read_csv('other.csv')"):
-            generate.return_value = query
-            self.assertIn("Blocked", self.ask().json()["warning"])
+        warning = "Blocked for safety: only read-only SELECT queries are allowed."
+        for query in ("DELETE FROM data", "DROP TABLE data", "UPDATE data SET amount = 0",
+                      "SELECT * FROM read_csv('other.csv')", "SELECT 'a;b'; SELECT 2",
+                      "SELECT 1; DELETE FROM data", "SELECT 'I cannot delete rows; read only'"):
+            with self.subTest(query=query):
+                generate.return_value = query
+                with patch("backend.main.run_query") as run:
+                    self.assertEqual(self.ask().json()["warning"], warning)
+                    run.assert_not_called()
+
+    @patch("backend.main.generate_sql", return_value="SELECT 'It''s safe; still one statement' AS message;")
+    def test_quoted_semicolon(self, generate):
+        result = self.ask().json()
+        self.assertEqual(result["result"]["rows"], [["It's safe; still one statement"]])
+
+    @patch("backend.main.generate_sql")
+    def test_delete_request(self, generate):
+        result = self.ask("Delete all rows").json()
+        self.assertEqual(result["warning"], "Blocked for safety: only read-only SELECT queries are allowed.")
+        generate.assert_not_called()
+        generate.return_value = "SELECT count(*) FROM data"
+        self.assertEqual(self.ask().json()["result"]["rows"], [[144]])
 
     @patch("backend.main.fix_sql", return_value="SELECT count(*) FROM data")
     @patch("backend.main.generate_sql", return_value="SELECT missing FROM data")
