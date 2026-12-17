@@ -1,5 +1,4 @@
 """Stateless adapter for the original CSV pipeline."""
-import json
 import os
 import re
 from calendar import month_name
@@ -45,8 +44,10 @@ def read(file):
 
 
 def table(df, limit=200):
+    # Keep the original numeric values for CSV export. Only the UI rounds them.
+    rows = df.head(limit).replace([float("inf"), -float("inf")], None).astype(object)
     return dict(columns=list(df.columns), count=len(df),
-                rows=json.loads(df.head(limit).to_json(orient="values", date_format="iso")))
+                rows=rows.where(rows.notna(), None).values.tolist())
 
 
 @app.post("/upload")

@@ -41,13 +41,15 @@ function download(data:Table) {
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 
-function Grid({data,forecast=false}:{data:Table,forecast?:boolean}) {
+const tableNumber = new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
+
+function Grid({data}:{data:Table}) {
   return <div className="overflow-auto max-h-80" tabIndex={0}>
     <table><caption>{data.rows.length} of {data.count} rows</caption>
       <thead><tr>{data.columns.map(col=><th key={col}>{col}</th>)}</tr></thead>
       <tbody>{data.rows.map((row,i)=><tr key={i}>{row.map((value,j)=>
-        <td key={j} className={value == null ? "text-muted" : undefined}>{typeof value==="number" ? value.toLocaleString("en-US",{maximumFractionDigits:forecast?0:12}) :
-          String(value ?? "—").replace(/T00:00:00\.000$/,"")}</td>)}</tr>)}</tbody>
+        <td key={j} className={value == null ? "text-muted" : undefined}>{typeof value==="number" ? tableNumber.format(value) :
+          String(value ?? "—").replace(/T00:00:00(?:\.000)?$/,"")}</td>)}</tr>)}</tbody>
     </table>
   </div>;
 }
@@ -62,7 +64,7 @@ function Prediction({data}:{data:Forecast}) {
       <Metric label="Mean absolute error (MAE)" value={mae}/>
     </dl>
     <Trace data={data.history} future={future} mae={mae}/>
-    <Grid data={future} forecast/>
+    <Grid data={future}/>
   </>;
 }
 

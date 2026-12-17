@@ -20,7 +20,7 @@ export default function Trace({data,future,mae=0}:{data:Table,future?:Table,mae?
   const end = data.rows.length-1;
   const width = Math.min(90,435/values.length);
   const edge = (side:number)=>[point(end),...bounds.map((_,i)=>point(end+i+1,side*mae))];
-  const label = (i:number)=>String(rows[i][0]).replace(/T00:00:00\.000$/,"");
+  const label = (i:number)=>String(rows[i][0]).replace(/T00:00:00(?:\.000)?$/,"");
   const scale = new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1});
   const index = Math.min(hover ?? values.length-1,values.length-1);
 

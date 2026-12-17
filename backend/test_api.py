@@ -74,6 +74,10 @@ class Pipeline(TestCase):
         generate.side_effect = RuntimeError("sensitive value")
         self.assertNotIn("sensitive value", self.ask().text)
 
+    @patch("backend.main.generate_sql", return_value="SELECT 827455.8729999965::DOUBLE AS sales")
+    def test_result_precision(self, generate):
+        self.assertEqual(self.ask().json()["result"]["rows"], [[827455.8729999965]])
+
     @patch("backend.main.generate_sql")
     def test_block(self, generate):
         for query in ("DELETE FROM data", "SELECT * FROM read_csv('other.csv')"):
