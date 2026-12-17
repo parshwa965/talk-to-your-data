@@ -78,7 +78,7 @@ export default function Decide({source}:{source:File|string}) {
       <h3 className="text-warn">Decide / What if?</h3>
       <span className="micro">{typeof source==="string" ? "Sample sales" : source.name}</span>
     </div>
-    <p>Change prices and assume a volume change. Only matching rows change.</p>
+    <p>Set a price and volume change for the selected rows.</p>
     {result && <form onSubmit={e=>e.preventDefault()}>
       <div className="flex flex-wrap gap-2">
         {presets.map(({label,values})=>groups.every(g=>!values[g.field] || g.rows.some(r=>r.name===values[g.field])) &&
@@ -108,6 +108,7 @@ export default function Decide({source}:{source:File|string}) {
           </label>)}
         </div>
         <div className="comparison" aria-busy={pending} aria-live="polite">
+          {pending && <span className="micro" role="status">Calculating…</span>}
           {!error && <Comparison result={result}/>}
         </div>
       </div>
@@ -116,10 +117,10 @@ export default function Decide({source}:{source:File|string}) {
         <p>{result.note}</p>
       </div>
     </form>}
-    {pending && <span className="micro" role="status">Calculating…</span>}
+    {!result && pending && <span className="micro" role="status">Calculating…</span>}
     {error && <p role="alert">{error}</p>}
-    {result && !error && !pending && groups.map(({field,label,rows})=>rows.length>0 &&
-      <details key={field}><summary>Sales by {field}</summary>
+    {result && !error && groups.map(({field,label,rows})=>rows.length>0 &&
+      <details key={field} hidden={pending}><summary>Sales by {field}</summary>
         <div className="overflow-auto max-h-80" tabIndex={0}>
           <table><thead><tr><th>{label}</th><th className="text-trace">Before</th><th>After</th></tr></thead>
             <tbody>{rows.map(r=><tr key={r.name ?? ""}><td>{r.name ?? "Unspecified"}</td>

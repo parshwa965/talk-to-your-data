@@ -121,7 +121,10 @@ export default function Lab({sample}:{sample:string}) {
     {upload?.original.rows === 0 && <p role="alert">Empty CSV / Add data rows below the headers.</p>}
     {upload && <>
       <article className="unit">
-        <h3 className="text-trace">Cleaning report</h3>
+        <div className="flex flex-wrap items-center justify-between">
+          <h3 className="text-trace">Cleaning report</h3>
+          <a href="#decide" className="inline-flex items-center text-warn">Try a what-if scenario ↓</a>
+        </div>
         <dl><Metric label="Input rows" value={upload.original.rows}/>
           <Metric label="Clean rows" value={upload.cleaned.rows}/>
           <Metric label="Columns" value={upload.preview.columns.length}/></dl>
@@ -165,8 +168,8 @@ export default function Lab({sample}:{sample:string}) {
         {forecast && <Prediction data={forecast}/>}
       </article>
     </>}
-    {!upload && <a className="inline-flex items-center text-warn" href="#decide">Try a what-if scenario on sample data ↓</a>}
-    <Decide key={upload ? "upload" : "sample"} source={upload && file ? file : sample}/>
+
+    {busy !== "Cleaning CSV" && <Decide source={upload && file ? file : sample}/>}
     <footer className="flex justify-between micro py-8"><span>Talk to Your Data</span><a href="#top">Back to top ↑</a></footer>
   </section>;
 }
