@@ -50,6 +50,9 @@ st.html("""
 .stApp h1 { font-size: clamp(1.65rem, 4vw, 2.5rem); letter-spacing: -.03em; padding: 0; margin: 0; }
 .stApp .intro { margin: .4rem 0 1rem; }
 .stApp li::marker { color: #66e4fa; }
+.stApp [data-testid="stMetricValue"] { color: #66e4fa; font-variant-numeric: tabular-nums; }
+.stApp [data-testid="stMetric"] { background: #091427; border-color: #293953; }
+.stApp [data-testid="stAlert"] { background: #f0f5ff; color: #172941; border-radius: .6rem; }
 .stApp h1::before {
     content: "";
     display: inline-block;
@@ -77,7 +80,8 @@ user_api_key = st.sidebar.text_input(
     type="password",
     help="Key stays in this session only, never stored.",
 )
-with st.container(key="upload", border=True):
+upload = st.container(key="upload", border=True)
+with upload:
     st.subheader("Upload a CSV", anchor=False)
     uploaded = st.file_uploader("Upload your CSV file", type=["csv"], label_visibility="collapsed")
 question = None
@@ -89,47 +93,53 @@ if uploaded is not None:
         st.error(f"Could not read this file: {e}")
         st.stop()
 
-    st.success(f"Loaded {len(df)} rows and {len(df.columns)} columns.")
-    st.dataframe(df.head(20))
-
-
-    with st.expander("Data profile (original)"):
+    upload.success(f"Loaded {len(df)} rows and {len(df.columns)} columns.")
+    upload.dataframe(df.head(20))
+    with upload.expander("Data profile (original)"):
         st.write(profile_dataframe(df))
     cleaned_df, cleaning_report = clean_dataframe(df)
-    st.subheader("Cleaning report")
-    st.write(cleaning_report)
-    st.write(f"Rows after cleaning: {len(cleaned_df)}")
-    st.dataframe(cleaned_df.head(20))
-    with st.expander("Cleaned data profile"):
-        st.write(profile_dataframe(cleaned_df))
-        
-        st.subheader("Sales forecast (ML)")
-        date_cols = cleaned_df.select_dtypes(include=["datetime64[ns]", "datetime64[us]"]).columns
-        numeric_cols = cleaned_df.select_dtypes(include=["number"]).columns
+    with st.container(key="cleaning", border=True):
+        st.subheader("Cleaning report", anchor=False)
+        st.metric("Rows after cleaning", f"{len(cleaned_df):,}", border=True)
+        st.markdown("\n".join(f"- {change}" for change in cleaning_report))
+        preview = cleaned_df.head(20)
+        date_format = {}
+        if "date" in preview and pd.api.types.is_datetime64_any_dtype(preview["date"]):
+            dates = preview["date"].dropna()
+            if dates.equals(dates.dt.normalize()):
+                date_format["date"] = st.column_config.DatetimeColumn(format="DD MMM YYYY")
+        st.dataframe(preview, column_config=date_format)
+        with st.expander("Cleaned data profile"):
+            st.write(profile_dataframe(cleaned_df))
+
+    forecast = st.container(key="forecast", border=True)
+    forecast.subheader("Sales forecast (ML)", anchor=False)
+    date_cols = cleaned_df.select_dtypes(include=["datetime64[ns]", "datetime64[us]"]).columns
+    numeric_cols = cleaned_df.select_dtypes(include=["number"]).columns
     if len(date_cols) > 0 and len(numeric_cols) > 0:
         monthly = monthly_totals(cleaned_df, date_cols[0], numeric_cols[0])
         forecast_result = train_and_forecast(monthly)
         if forecast_result is None:
-            st.info("Not enough monthly history to forecast reliably (need at least 12 months).")
+            forecast.info("Not enough monthly history to forecast reliably (need at least 12 months).")
         else:
-            st.write(
-                f"Model: {forecast_result['model_name']} | "
-                f"Average test error (MAE): {forecast_result['mae']:,.0f}"
-            )
-            st.metric(
+            forecast.write(f"Model: {forecast_result['model_name']}")
+            estimate, error = forecast.columns(2)
+            estimate.metric(
                 f"Forecast for {forecast_result['next_month'].strftime('%b %Y')}",
                 f"{forecast_result['forecast']:,.0f}",
-                help="Estimate, not exact. Typical error shown above.",
+                help="Estimate, not exact. MAE shows the typical error.",
+                border=True,
             )
+            error.metric("Average test error (MAE)", f"{forecast_result['mae']:,.0f}", border=True)
             chart_data = monthly.copy()
             forecast_row = pd.DataFrame([{
                 "month": forecast_result["next_month"],
                 "total": forecast_result["forecast"],
             }])
             chart_data = pd.concat([chart_data, forecast_row], ignore_index=True)
-            st.line_chart(chart_data.set_index("month")["total"])
+            forecast.line_chart(chart_data.set_index("month")["total"])
     else:
-        st.info("Forecast needs one date column and one numeric column.")
+        forecast.info("Forecast needs one date column and one numeric column.")
     st.subheader("Ask a question")
     question = st.chat_input("Ask a question about your data")
 
@@ -167,7 +177,9 @@ if question and future_target is not None:
             f"Model: {future['model_name']} | Average test error (MAE): {future['mae']:,.0f}. "
             "This is a prediction from past monthly pattern, not an exact value from your data."
         )
-        st.dataframe(pd.DataFrame(future["rows"]))
+        st.dataframe(pd.DataFrame(future["rows"]), column_config={
+            "month": st.column_config.DatetimeColumn(format="MMM YYYY")
+        })
 elif question and not user_api_key and not (provider == "deepseek" and os.getenv("LLM_API_KEY")):
     st.warning(f"Enter your {provider_label.split()[0]} API key in sidebar to ask questions.")
     st.stop()
