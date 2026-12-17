@@ -22,7 +22,6 @@ class Pipeline(TestCase):
         self.assertEqual(round(data["mae"]), 39594)
         answer = self.ask("Sales for March 2026", key="").json()
         self.assertEqual(answer["forecast"], data)
-        self.assertEqual(client.post("/simulate").status_code, 501)
 
     def ask(self, question="How many rows?", key="test"):
         return client.post("/ask", files={"file": sample}, data={"question": question},
@@ -47,3 +46,57 @@ class Pipeline(TestCase):
         answer = self.ask().json()
         self.assertEqual(len(answer["queries"]), 2)
         self.assertEqual(answer["result"]["rows"], [[144]])
+
+
+class Simulation(TestCase):
+    def simulate(self, csv=sample, **fields):
+        return client.post("/simulate", files={"file": csv}, data=fields)
+
+    def test_no_change(self):
+        result = self.simulate().json()
+        self.assertEqual(result["before_total"], 3707203)
+        self.assertEqual(result["delta"], 0)
+        self.assertEqual(result["rows_in_scope"], 144)
+        self.assertEqual(result["assumptions"]["volume_change_pct"], 0)
+        self.assertEqual(result["note"], "Arithmetic simulation assuming volume change entered by user; not a demand prediction.")
+
+    def test_watches(self):
+        result = self.simulate(product="Watches", price_change_pct=10).json()
+        watches = next(row for row in result["by_product"] if row["product"] == "Watches")
+        self.assertEqual(watches["before_total"], 995363)
+        self.assertEqual(result["rows_in_scope"], 38)
+        self.assertAlmostEqual(result["delta"], 99536.3)
+        self.assertAlmostEqual(result["after_total"], 3806739.3)
+        self.assertAlmostEqual(result["delta_pct"], 99536.3 / 3707203 * 100)
+        for key in ("by_city", "by_product"):
+            self.assertAlmostEqual(sum(row["after_total"] for row in result[key]), result["after_total"])
+
+    def test_pune(self):
+        result = self.simulate(city="Pune", price_change_pct=-20).json()
+        self.assertEqual(result["rows_in_scope"], 74)
+        self.assertAlmostEqual(result["delta"], -391316.4)
+        for row in result["by_city"]:
+            if row["city"] != "Pune":
+                self.assertEqual(row["before_total"], row["after_total"])
+
+    def test_stop_selling(self):
+        result = self.simulate(product="Bags", city="Nashik", volume_change_pct=-100,
+                               stop_selling=True).json()
+        self.assertEqual(result["rows_in_scope"], 5)
+        self.assertEqual(result["delta"], -163117)
+
+    def test_combined_and_zero_baseline(self):
+        result = self.simulate(b"product,amount\nA,100\nB,-100", product="A",
+                               price_change_pct=10, volume_change_pct=20).json()
+        self.assertEqual(result["delta"], 32)
+        self.assertIsNone(result["delta_pct"])
+        self.assertEqual(result["by_city"], [])
+
+    def test_invalid_inputs(self):
+        for fields in (dict(price_change_pct=-51), dict(price_change_pct=101),
+                       dict(volume_change_pct=-100), dict(volume_change_pct=-91),
+                       dict(volume_change_pct=201), dict(product="Unknown"),
+                       dict(volume_change_pct=-100, stop_selling=True), dict(price_change_pct="nan")):
+            with self.subTest(fields=fields):
+                self.assertEqual(self.simulate(**fields).status_code, 422)
+        self.assertEqual(self.simulate(b"price\n1").status_code, 422)

@@ -2,6 +2,7 @@
 import json
 import re
 from calendar import month_name
+from decimal import Decimal
 from typing import Literal
 
 import pandas as pd
@@ -130,5 +131,52 @@ def ask(file: UploadFile, question: str = Form(min_length=1, max_length=2000),
 
 
 @app.post("/simulate")
-def simulate():
-    raise HTTPException(501, "What-if simulation is reserved for the next phase.")
+def simulate(file: UploadFile, price_change_pct: float = Form(0),
+             volume_change_pct: float = Form(0), product: str = Form(""),
+             city: str = Form(""), stop_selling: bool = Form(False)):
+    if not -50 <= price_change_pct <= 100:
+        raise HTTPException(422, "Choose a price change between -50% and +100%.")
+    if stop_selling:
+        if not (product and city and volume_change_pct == -100):
+            raise HTTPException(422, "Stopping sales requires a product, city and -100% volume.")
+    elif not -90 <= volume_change_pct <= 200:
+        raise HTTPException(422, "Choose a volume change between -90% and +200%.")
+
+    df = read(file)[1].copy()
+    if "amount" not in df or not df["amount"].notna().any():
+        raise HTTPException(422, "Include a numeric amount column to simulate sales.")
+    scope = pd.Series(True, index=df.index)
+    for field, value in (("product", product), ("city", city)):
+        if value:
+            if field not in df:
+                raise HTTPException(422, f"Your CSV has no {field} column.")
+            scope &= df[field].astype("string").eq(value).fillna(False)
+    if not scope.any():
+        raise HTTPException(422, "No rows match that product and city. Try a wider scope.")
+    if not df.loc[scope, "amount"].notna().any():
+        raise HTTPException(422, "No numeric amounts in this scope. Try a wider scope.")
+
+    factor = (1 + Decimal(str(price_change_pct)) / 100) * (1 + Decimal(str(volume_change_pct)) / 100)
+    amounts = df["amount"].fillna(0).map(lambda value: Decimal(str(value)))
+    if not amounts.map(lambda n: n.is_finite() and abs(n) < Decimal("1e290")).all():
+        raise HTTPException(422, "Check the amount column for infinite or oversized values.")
+    df["before_total"] = amounts
+    df["after_total"] = amounts.where(~scope, amounts * factor)
+
+    def grouped(field):
+        if field not in df:
+            return []
+        totals = df.groupby(field, dropna=False)[["before_total", "after_total"]].sum()
+        return [{field: None if pd.isna(name) else str(name), **values}
+                for name, values in totals.to_dict("index").items()]
+
+    before, after = amounts.sum(), df["after_total"].sum()
+    delta = after - before
+    return dict(before_total=before, after_total=after, delta=delta,
+                delta_pct=100 * delta / before if before else None,
+                rows_in_scope=int(scope.sum()), missing_amounts=int(df["amount"].isna().sum()),
+                by_product=grouped("product"), by_city=grouped("city"),
+                assumptions=dict(product=product or None, city=city or None,
+                                 price_change_pct=price_change_pct, volume_change_pct=volume_change_pct,
+                                 stop_selling=stop_selling),
+                note="Arithmetic simulation assuming volume change entered by user; not a demand prediction.")
