@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { animate, useInView, useReducedMotion } from "motion/react";
+import { useState } from "react";
+import { request } from "./api";
+import Metric from "./Metric";
+import Decide from "./Decide";
 import { Pulse } from "./Hero";
 import Trace from "./Trace";
 
@@ -9,28 +11,6 @@ export type Table = {columns: string[], count: number, rows: (number|string|null
 type Upload = {original: {rows:number}, cleaned:{rows:number}, report:string[], preview:Table};
 type Forecast = {history:Table, future:Table, mae:number, field:string, model:string};
 type Answer = {queries?:string[], result?:Table, warning?:string, forecast?:Forecast};
-
-async function request<T>(route:string, file:File, fields:Record<string,string>={}, key=""):Promise<T> {
-  const body = new FormData();
-  body.set("file",file);
-  for (const [name,value] of Object.entries(fields)) body.set(name,value);
-  const res = await fetch((process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000") + route,{
-    method:"POST", body, headers: key ? {"X-API-Key": key} : {}, redirect:"error",
-  }).catch(()=>{ throw Error("Cannot reach the lab. Check that FastAPI is running.") });
-  const payload = await res.json().catch(()=>null);
-  if (res.ok && payload) return payload;
-  if (res.status === 401) throw Error("Key missing / Enter your provider API key to generate SQL.");
-  if (res.status === 413) throw Error("File too large / Choose a CSV up to 10 MiB.");
-  if (res.status === 502) throw Error("Provider unavailable / Check your API key and quota, then retry.");
-  if (res.status === 422) {
-    const detail = String(payload?.detail);
-    if (detail.startsWith("Forecast needs at least")) throw Error("Short history / Use at least 12 months of data.");
-    if (detail.startsWith("Forecast needs a date")) throw Error("Forecast unavailable / Include a column named date and a numeric column.");
-    if (detail.startsWith("Choose a horizon")) throw Error("Out of range / Ask for a month within the next 10 years of data.");
-    if (route === "/upload") throw Error("CSV unreadable / Check headers, commas and column types.");
-  }
-  throw Error("Request failed / Check your input and try again.");
-}
 
 function SQL({sql, corrected}:{sql:string, corrected:boolean}) {
   const [status,setStatus] = useState("Copy SQL");
@@ -70,22 +50,6 @@ function Grid({data,forecast=false}:{data:Table,forecast?:boolean}) {
           String(value ?? "—").replace(/T00:00:00\.000$/,"")}</td>)}</tr>)}</tbody>
     </table>
   </div>;
-}
-
-function Metric({label,value}:{label:string,value:number}) {
-  const ref = useRef<HTMLElement>(null);
-  const visible = useInView(ref,{once:true});
-  const reduced = useReducedMotion();
-  useEffect(()=>{
-    if (!visible || reduced) return;
-    const el=ref.current!;
-    const counter=animate(0,value,{duration:.55,onUpdate:n=>{
-      el.textContent=Math.round(n).toLocaleString("en-US");
-    }});
-    return ()=>{ counter.stop(); el.textContent=Math.round(value).toLocaleString("en-US"); };
-  },[visible,reduced,value]);
-  return <div><dt className="micro">{label}</dt>
-    <dd ref={ref}>{Math.round(value).toLocaleString("en-US")}</dd></div>;
 }
 
 function Prediction({data}:{data:Forecast}) {
@@ -201,6 +165,8 @@ export default function Lab({sample}:{sample:string}) {
         {forecast && <Prediction data={forecast}/>}
       </article>
     </>}
+    {!upload && <a className="inline-flex items-center text-warn" href="#decide">Try a what-if scenario on sample data ↓</a>}
+    <Decide key={upload ? "upload" : "sample"} source={upload && file ? file : sample}/>
     <footer className="flex justify-between micro py-8"><span>Talk to Your Data</span><a href="#top">Back to top ↑</a></footer>
   </section>;
 }

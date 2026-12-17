@@ -181,3 +181,29 @@ tr:hover { background: #141f18; }
   .toggle { padding-inline: .4rem; }
   .screen { padding: .7rem; }
 }
+
+#decide { cursor: auto; }
+#decide button:hover, #decide button[aria-pressed=true], #decide summary { color: var(--color-warn); }
+#decide button[aria-pressed=true] { border-color: currentColor; background: #241d10; }
+.scenario { display: grid; grid-template-columns: 1fr 1fr; gap: 5%; margin-block: 2rem; }
+.scenario > div { min-width: 0; }
+.scenario input[type=range] { accent-color: var(--color-warn); padding: 0; cursor: pointer; }
+.comparison { padding-left: 9%; border-left: 1px solid var(--color-rule); }
+.comparison[aria-busy=true] { opacity: .45; }
+.comparison dl { margin: 0 0 1.25rem; }
+.comparison dd { font-size: clamp(1.55rem,3.2vw,2.8rem); }
+.bar { margin: .4rem 0 1.25rem; background: #1c2720; }
+.bar div { height: 16px; background: currentColor; transition: width .4s, margin-left .4s; animation: rise .5s ease-out; }
+@keyframes rise { from { transform: scaleX(0); transform-origin: left; } to { transform: scaleX(1); transform-origin: left; } }
+.assumptions { border-block: 1px solid var(--color-rule); padding: 1rem 0; color: var(--color-warn); font: .85rem/1.7 var(--font-mono); }
+.assumptions p { max-width: none; margin-bottom: 0; }
+#decide details { margin-top: .5rem; }
+#decide th:first-child { color: var(--color-muted); }
+#decide th:nth-child(2) { color: var(--color-trace); }
+#decide :is(th,td):not(:first-child) { text-align: right; }
+@media (max-width:760px) {
+  .scenario { grid-template-columns: 1fr; gap: 1rem; margin-block: 1.25rem; }
+  .comparison { border: 0; padding: 0; }
+  #decide button { min-height: 44px; }
+  .scenario select { font-size: 16px; }
+}

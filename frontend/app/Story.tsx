@@ -11,7 +11,7 @@ const stages = [
   ["Probe", "Ask in plain English. Inspect the generated SQL and see what the validator allows."],
   ["Signal", "November led 2025 with 299,311 in sales. December fell to 124,612."],
   ["Forecast", "The dashed trace estimates the next three months. The band shows one average test error on either side."],
-  ["Decide", "Next phase: explore how a price change or discount could affect sales."],
+  ["Decide", "Try a price change or discount. Set your own volume assumption and compare total sales."],
 ];
 
 function Sample({ step }: { step: number }) {
@@ -38,12 +38,12 @@ function Sample({ step }: { step: number }) {
     </svg>
     <p className="stage-tone">{step===3 ? "Jan – Dec 2025" : "Jan – Mar 2026  /  MAE 39,594"}</p>
   </>;
-  return <fieldset disabled className="space-y-3">
-    <legend className="text-warn mb-5">What-if simulator · Coming soon</legend>
-    <p className="micro"><span className="text-trace">Before ━</span> / <span className="text-warn">After ┄</span></p>
-    {["Price change","Discount"].map(label=><label className="block" key={label}>{label}
-      <input type="range" className="block w-full mt-3" defaultValue={0}/></label>)}
-  </fieldset>;
+  return <>
+    <p className="micro mb-4">What-if simulator</p>
+    <p>What if Watches cost 10% more?</p>
+    <p className="text-muted">Assume the same number sold.</p>
+    <a className="action outline-btn mt-5 text-warn justify-self-start" href="#decide">Try a scenario ↓</a>
+  </>;
 }
 
 export default function Story() {
