@@ -38,3 +38,12 @@ def date_column(df):
         if parsed.notna().mean() >= .8:
             return name, parsed
     return None, None
+
+
+def scope_columns(df):
+    # Prefer meaningful groups over identifiers and nearly unique descriptions.
+    priority = ("product", "category", "region", "city", "segment", "state")
+    names = [c for c in df.select_dtypes(include=["object", "string", "category"])
+             if "date" not in c.lower() and not re.search(r"(?:^|[\W_])id$", c, re.I)
+             and (c.lower() in priority or 1 < df[c].nunique() <= 100)]
+    return sorted(names, key=lambda c: priority.index(c.lower()) if c.lower() in priority else len(priority))

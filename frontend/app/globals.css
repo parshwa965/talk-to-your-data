@@ -213,3 +213,5 @@ tr:hover { background: #1a1a1e; }
   #decide .bar div { height: 100%; }
   .scenario select { font-size: 16px; }
 }
+#decide .scope-name { background-color: transparent; padding: .4rem; width: 100%; border-color: var(--color-rule); }
+#decide select option { background: #161618; }

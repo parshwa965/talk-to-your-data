@@ -6,9 +6,10 @@ import Metric from "./Metric";
 type Totals = {before_total:number, after_total:number};
 type Result = Totals & {
   delta:number, delta_pct:number|null, rows_in_scope:number, missing_amounts:number, note:string,
+  field:string, scope_columns:string[], product_field:string, city_field:string,
   by_product:(Totals & {product:string|null})[], by_city:(Totals & {city:string|null})[],
 };
-const base = {product:"",city:"",price:0,volume:0};
+const base = {product:"",city:"",product_field:"",city_field:"",price:0,volume:0};
 const presets = [
   {label:"Watches +10% price", values:{...base,product:"Watches",price:10}},
   {label:"20% discount in Pune", values:{...base,city:"Pune",price:-20}},
@@ -44,7 +45,7 @@ export default function Decide({source}:{source:File|string}) {
   const [result,setResult] = useState<Result>();
   const [error,setError] = useState("");
   const [pending,setPending] = useState(true);
-  const {product,city,price,volume} = scenario;
+  const {product,city,price,volume,product_field,city_field} = scenario;
   const stopped = volume===-100;
 
   useEffect(()=>{
@@ -56,7 +57,7 @@ export default function Decide({source}:{source:File|string}) {
       const file = typeof source==="string" ? new File([source],"sample_sales_dirty.csv") : source;
       try {
         const next = await request<Result>("/simulate",file,{
-          product,city,price_change_pct:String(price),volume_change_pct:String(volume),stop_selling:String(stopped)
+          product,city,product_field,city_field,price_change_pct:String(price),volume_change_pct:String(volume),stop_selling:String(stopped)
         },"",controller.signal);
         if (!controller.signal.aborted) setResult(next);
       } catch (e) {
@@ -66,11 +67,11 @@ export default function Decide({source}:{source:File|string}) {
       }
     },160);
     return ()=>{clearTimeout(timer);controller.abort();};
-  },[source,visible,product,city,price,volume,stopped]);
+  },[source,visible,product,city,product_field,city_field,price,volume,stopped]);
 
   const groups = [
-    {field:"product",label:"Product",rows:result?.by_product.map(r=>({...r,name:r.product})) ?? []},
-    {field:"city",label:"City",rows:result?.by_city.map(r=>({...r,name:r.city})) ?? []},
+    {field:"product",label:product_field || result?.product_field,rows:result?.by_product.map(r=>({...r,name:r.product})) ?? []},
+    {field:"city",label:city_field || result?.city_field,rows:result?.by_city.map(r=>({...r,name:r.city})) ?? []},
   ] as const;
 
   return <article id="decide" ref={ref} className="unit">
@@ -80,8 +81,9 @@ export default function Decide({source}:{source:File|string}) {
     </div>
     <p>Set a price and volume change for the selected rows.</p>
     {result && <form onSubmit={e=>e.preventDefault()}>
+      <div className="font-mono text-sm text-muted mb-4">VALUE: {result.field}</div>
       <div className="flex flex-wrap gap-2">
-        {presets.map(({label,values})=>groups.every(g=>!values[g.field] || g.rows.some(r=>r.name===values[g.field])) &&
+        {presets.map(({label,values})=>groups.every(g=>!values[g.field] || (g.label===g.field && g.rows.some(r=>r.name===values[g.field]))) &&
           <button key={label} type="button" onClick={()=>set(values)}
             aria-pressed={product===values.product && city===values.city && price===values.price && volume===values.volume}>{label}</button>)}
         <button type="button" onClick={()=>set(base)}>Reset</button>
@@ -89,13 +91,20 @@ export default function Decide({source}:{source:File|string}) {
       <div className="scenario">
         <div>
           <div className="grid grid-cols-2 gap-3">
-            {groups.map(({field,label,rows})=><label key={field}>{label}
-              <select value={scenario[field]} disabled={!rows.length}
+            {groups.map(({field,label,rows})=>label && <div key={field} className="min-w-0">
+              {result.scope_columns.length>2 ?
+                <select className="scope-name" aria-label={field==="product"?"First scope column":"Second scope column"}
+                  value={label} onChange={e=>set({...scenario,
+                    product_field:groups[0].label || "",city_field:groups[1].label || "",
+                    [field+"_field"]:e.target.value,[field]:"",volume:stopped?0:volume})}>
+                  {result.scope_columns.map(c=><option key={c} disabled={groups.some(g=>g.field!==field && g.label===c)}>{c}</option>)}
+                </select> : <label htmlFor={"scope-"+field} className="capitalize">{label}</label>}
+              <select id={"scope-"+field} className="mt-2 w-full" aria-label={label} value={scenario[field]} disabled={!rows.length}
                 onChange={e=>set({...scenario,[field]:e.target.value,volume:stopped?0:volume})}>
                 <option value="">All</option>
                 {rows.map(({name})=>name && <option key={name}>{name}</option>)}
               </select>
-            </label>)}
+            </div>)}
           </div>
           {(["price","volume"] as const).map(field=><label className="block mt-4" key={field}>
             <span className="float-right text-muted font-mono">{pct(scenario[field])}</span>
@@ -113,14 +122,14 @@ export default function Decide({source}:{source:File|string}) {
         </div>
       </div>
       <div className="assumptions">
-        {product || "All products"} / {city || "All cities"} · Price {pct(price)} · Volume {pct(volume)}
+        {groups.map(g=>g.label && <span key={g.field}>{g.label}: {scenario[g.field] || "All"} · </span>)}Price {pct(price)} · Volume {pct(volume)}
         <p>{result.note}</p>
       </div>
     </form>}
     {!result && pending && <span className="micro" role="status">Calculating…</span>}
     {error && <p role="alert">{error}</p>}
     {result && !error && groups.map(({field,label,rows})=>rows.length>0 &&
-      <details key={field} hidden={pending}><summary>Sales by {field}</summary>
+      <details key={field} hidden={pending}><summary>Sales by {label}</summary>
         <div className="overflow-auto max-h-80" tabIndex={0}>
           <table><thead><tr><th>{label}</th><th>Before</th><th>After</th></tr></thead>
             <tbody>{rows.map(r=><tr key={r.name ?? ""}><td>{r.name ?? "Unspecified"}</td>

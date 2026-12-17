@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlglot import exp, parse_one
 from sqlglot.errors import SqlglotError
 
-from backend.columns import date_column, value_column
+from backend.columns import date_column, scope_columns, value_column
 from src.cleaning import clean_dataframe
 from src.forecasting import monthly_totals, forecast_future_months
 from src.llm import generate_sql, fix_sql
@@ -148,7 +148,8 @@ def ask(file: UploadFile, question: str = Form(min_length=1, max_length=2000),
 @app.post("/simulate")
 def simulate(file: UploadFile, price_change_pct: float = Form(0),
              volume_change_pct: float = Form(0), product: str = Form(""),
-             city: str = Form(""), stop_selling: bool = Form(False)):
+             city: str = Form(""), stop_selling: bool = Form(False),
+             product_field: str = Form(""), city_field: str = Form("")):
     if not -50 <= price_change_pct <= 100:
         raise HTTPException(422, "Choose a price change between -50% and +100%.")
     if stop_selling:
@@ -158,39 +159,54 @@ def simulate(file: UploadFile, price_change_pct: float = Form(0),
         raise HTTPException(422, "Choose a volume change between -90% and +200%.")
 
     df = read(file)[1].copy()
-    if "amount" not in df or not df["amount"].notna().any():
-        raise HTTPException(422, "Include a numeric amount column to simulate sales.")
+    amount = value_column(df)
+    if amount is None:
+        raise HTTPException(422, "Include a numeric value column to simulate sales.")
+    columns = scope_columns(df)
+    if any(c and c not in columns for c in (product_field, city_field)):
+        raise HTTPException(422, "Choose scope fields from the available categories.")
+    # Keep the original product/city form keys for existing clients.
+    if not product_field and not city_field:
+        if "product" in columns and "city" in columns:
+            product_field, city_field = "product", "city"
+        elif columns == ["city"]:
+            city_field = "city"
+        else:
+            product_field, city_field = (columns + ["", ""])[:2]
+    if product_field and product_field == city_field:
+        raise HTTPException(422, "Pick two different scope fields.")
     scope = pd.Series(True, index=df.index)
-    for field, value in (("product", product), ("city", city)):
+    for field, value in ((product_field, product), (city_field, city)):
         if value:
-            if field not in df:
-                raise HTTPException(422, f"Your CSV has no {field} column.")
+            if not field:
+                raise HTTPException(422, "Choose a scope field first.")
             scope &= df[field].astype("string").eq(value).fillna(False)
     if not scope.any():
-        raise HTTPException(422, "No rows match that product and city. Try a wider scope.")
-    if not df.loc[scope, "amount"].notna().any():
+        raise HTTPException(422, "No rows match these filters. Try a wider scope.")
+    if not df.loc[scope, amount].notna().any():
         raise HTTPException(422, "No numeric amounts in this scope. Try a wider scope.")
 
     factor = (1 + Decimal(str(price_change_pct)) / 100) * (1 + Decimal(str(volume_change_pct)) / 100)
-    amounts = df["amount"].fillna(0).map(lambda value: Decimal(str(value)))
+    amounts = df[amount].fillna(0).map(lambda value: Decimal(str(value)))
     if not amounts.map(lambda n: n.is_finite() and abs(n) < Decimal("1e290")).all():
         raise HTTPException(422, "Check the amount column for infinite or oversized values.")
     df["before_total"] = amounts
     df["after_total"] = amounts.where(~scope, amounts * factor)
 
-    def grouped(field):
-        if field not in df:
+    def grouped(field, key):
+        if not field:
             return []
         totals = df.groupby(field, dropna=False)[["before_total", "after_total"]].sum()
-        return [{field: None if pd.isna(name) else str(name), **values}
+        return [{key: None if pd.isna(name) else str(name), **values}
                 for name, values in totals.to_dict("index").items()]
 
     before, after = amounts.sum(), df["after_total"].sum()
     delta = after - before
     return dict(before_total=before, after_total=after, delta=delta,
                 delta_pct=100 * delta / before if before else None,
-                rows_in_scope=int(scope.sum()), missing_amounts=int(df["amount"].isna().sum()),
-                by_product=grouped("product"), by_city=grouped("city"),
+                rows_in_scope=int(scope.sum()), missing_amounts=int(df[amount].isna().sum()),
+                field=amount, scope_columns=columns, product_field=product_field, city_field=city_field,
+                by_product=grouped(product_field, "product"), by_city=grouped(city_field, "city"),
                 assumptions=dict(product=product or None, city=city or None,
                                  price_change_pct=price_change_pct, volume_change_pct=volume_change_pct,
                                  stop_selling=stop_selling),

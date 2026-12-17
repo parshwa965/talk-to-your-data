@@ -123,6 +123,21 @@ class Simulation(TestCase):
         self.assertEqual(result["assumptions"]["volume_change_pct"], 0)
         self.assertEqual(result["note"], "Arithmetic simulation assuming volume change entered by user; not a demand prediction.")
 
+    def test_detect_sales_and_scope(self):
+        csv = (b"Row ID,City,Segment,Region,State,Category,Sales\n"
+               b"1,Seattle,Consumer,West,WA,Technology,150.25\n"
+               b"2,Boston,Corporate,East,MA,Technology,70\n"
+               b"3,Seattle,Consumer,West,WA,Furniture,120")
+        data = self.simulate(csv, product="Technology", city="West", price_change_pct=10).json()
+        self.assertEqual((data["field"], data["product_field"], data["city_field"]),
+                         ("Sales", "Category", "Region"))
+        self.assertEqual(data["rows_in_scope"], 1)
+        self.assertAlmostEqual(data["delta"], 15.025)
+        alternate = self.simulate(csv, product_field="Segment", city_field="State",
+                                  product="Corporate", city="MA", price_change_pct=-20).json()
+        self.assertEqual(alternate["delta"], -14)
+        self.assertEqual(self.simulate(csv, product_field="Sales").status_code, 422)
+
     def test_watches(self):
         result = self.simulate(product="Watches", price_change_pct=10).json()
         watches = next(row for row in result["by_product"] if row["product"] == "Watches")
@@ -162,4 +177,9 @@ class Simulation(TestCase):
                        dict(volume_change_pct=-100, stop_selling=True), dict(price_change_pct="nan")):
             with self.subTest(fields=fields):
                 self.assertEqual(self.simulate(**fields).status_code, 422)
-        self.assertEqual(self.simulate(b"price\n1").status_code, 422)
+        self.assertEqual(self.simulate(b"Row ID,Postal Code\n1,10001").status_code, 422)
+
+    def test_numeric_fallback(self):
+        result = self.simulate(b"Row ID,price\n1,50", price_change_pct=10).json()
+        self.assertEqual(result["field"], "price")
+        self.assertEqual(result["delta"], 5)
