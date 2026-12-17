@@ -63,3 +63,36 @@ h1 { font-size: min(9vw,162px); line-height: .93; }
   .boot, .toggle { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+#story { height: 490svh; }
+.story { position: sticky; top: 0; height: 100svh; padding-block: 6svh; display: flex; flex-direction: column; justify-content: space-between; }
+.stage { display: grid; grid-template-columns: 46% 54%; align-items: center; }
+h2 { font-size: clamp(3rem,7vw,8rem); font-weight: 600; line-height: 1; letter-spacing: -.05em; margin-bottom: 1.5rem; }
+.screen { border: 1px solid var(--color-rule); display: grid; align-content: center; padding: 4vw; height: min(58svh,600px); font: clamp(12px,1.22vw,21px)/1.8 var(--font-mono); }
+.screen svg { max-height: 31svh; }
+pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.steps { display: grid; grid-template-columns: repeat(6,1fr); }
+.steps button { border-top: 2px solid var(--color-rule); padding: 1rem 0; text-align: left; }
+.steps [aria-current] { color: var(--color-trace); border-color: currentColor; }
+.signal { fill: none; stroke: var(--color-trace); stroke-width: 2; }
+.signal[pathLength] { stroke-dasharray: 1; animation: draw .85s ease-out; }
+.noise { color: var(--color-warn); animation: jitter .45s steps(4) backwards; }
+.snap { animation: align .35s backwards; }
+.typing { white-space: nowrap; overflow: hidden; animation: type .9s steps(22); }
+@keyframes type { from { width: 0; } to { width: 22ch; } }
+@keyframes align { from { opacity: 0; transform: translateY(9px); } }
+@keyframes jitter { 0%,60% { transform: translateX(-7px) skew(8deg); opacity:.4; } 30%,85% { transform: translateX(10px); } }
+@media (max-width:760px) {
+  #story { height: 360svh; }
+  .stage { grid-template-columns: 1fr; gap: 1.5rem; }
+  .story .pulse, .steps span { display: none; }
+  .screen { height: 36svh; min-height: 255px; font-size: clamp(10px,3vw,14px); }
+  .screen svg { max-height: 19svh; }
+  .steps { grid-template-columns: repeat(3,1fr); }
+  .story { padding-block: 3svh; }
+}
+@media (prefers-reduced-motion: reduce), (max-height: 690px) {
+  #story, .story { height: auto; }
+  .story { position: relative; gap: 2rem; }
+  .screen { height: auto; min-height: 300px; }
+}
