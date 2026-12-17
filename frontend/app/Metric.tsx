@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { animate, useInView, useReducedMotion } from "motion/react";
 
 export default function Metric({label,value,decimals=0}:{label:string,value:number,decimals?:number}) {
-  const format = (n:number)=>n.toLocaleString("en-US",{maximumFractionDigits:decimals});
+  const format = (n:number)=>n.toLocaleString("en-US",{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
   const ref = useRef<HTMLElement>(null);
   const visible = useInView(ref,{once:true});
   const reduced = useReducedMotion();

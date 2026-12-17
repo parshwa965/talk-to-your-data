@@ -81,8 +81,8 @@ export default function Decide({source}:{source:File|string}) {
     </div>
     <p>Set a price and volume change for the selected rows.</p>
     {result && <form onSubmit={e=>e.preventDefault()}>
-      <div className="font-mono text-sm text-muted mb-4">VALUE: {result.field}</div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex items-center flex-wrap gap-2">
+        <span className="font-mono text-sm text-muted mr-auto">VALUE: {result.field}</span>
         {presets.map(({label,values})=>groups.every(g=>!values[g.field] || (g.label===g.field && g.rows.some(r=>r.name===values[g.field]))) &&
           <button key={label} type="button" onClick={()=>set(values)}
             aria-pressed={product===values.product && city===values.city && price===values.price && volume===values.volume}>{label}</button>)}
