@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+  --color-trace: #78ff9c;
+  --color-ink: #090d0b;
+  --color-paper: #f3f4eb;
+  --color-muted: #abb8af;
+  --color-rule: #2b3930;
+  --color-warn: #ffc265;
+}
+body { background: var(--color-ink); color: var(--color-paper); }
+h1 { font-size: 8vw; font-weight: 600; letter-spacing: -.055em; }
+::selection { color: var(--color-ink); background: var(--color-trace); }
