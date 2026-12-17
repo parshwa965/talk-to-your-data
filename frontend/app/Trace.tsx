@@ -36,8 +36,8 @@ export default function Trace({data,future,mae=0}:{data:Table,future?:Table,mae?
         const u=((e.clientX-box.left)*600/box.width-12)/576;
         setHover(Math.max(0,line?Math.round(u*(values.length-1)):Math.floor(u*values.length)));
       }}>
-      {[16,68,120,172,224].map(n=><path key={n} d={"M0 "+n+"h600"} stroke="#29372f"/>)}
-      <path d={"M0 "+y(0)+"h600"} stroke="#647a69"/>
+      {[16,68,120,172,224].map(n=><path key={n} d={"M0 "+n+"h600"} stroke="#303034"/>)}
+      <path d={"M0 "+y(0)+"h600"} stroke="#68696e"/>
       {line ? <>
         <polyline pathLength="1" className="signal" points={data.rows.map((_,i)=>point(i)).join(" ")}/>
         {future && <g className="projection">
@@ -52,6 +52,6 @@ export default function Trace({data,future,mae=0}:{data:Table,future?:Table,mae?
     </svg>
     <div className="flex justify-between gap-4"><span>{label(0)}</span>
       <span>Y {scale.format(low)} – {scale.format(high)}</span><span>{label(values.length-1)}</span></div>
-    {future && <p><span className="text-trace">Solid · observed</span> / <span className="text-cyan">Dashed · forecast / Band · ±1 MAE</span></p>}
+    {future && <p>Solid · observed / Dashed · forecast / Band · ±1 MAE</p>}
   </figure>;
 }

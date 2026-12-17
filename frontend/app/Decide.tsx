@@ -22,18 +22,18 @@ function Comparison({result:r}:{result:Result}) {
   const span = Math.max(0,r.before_total,r.after_total)-min || 1;
   return <>
     <div className="flex items-center justify-between gap-3">
-      <dl><Metric label="Total sales change" value={r.delta} decimals={2}/></dl>
+      <dl data-tone="warn"><Metric label="Total sales change" value={r.delta} decimals={2}/></dl>
       <span className="font-mono text-warn">{r.delta_pct===null ? "Zero baseline" :
         (r.delta_pct>0?"↑ ":r.delta_pct<0?"↓ ":"")+number(Math.abs(r.delta_pct))+"%"}</span>
     </div>
     {(["before_total","after_total"] as const).map((key,i)=>
-      <div key={key} className={i?"text-warn":"text-trace"}>
+      <div key={key}>
         <div className="flex justify-between font-mono gap-2"><span>{i?"After":"Before"}</span>{number(r[key])}</div>
-        <div className="bar"><div style={{width:Math.abs(r[key])/span*100+"%",
+        <div className={i?"bar text-warn":"bar text-trace"}><div style={{width:Math.abs(r[key])/span*100+"%",
           marginLeft:(Math.min(0,r[key])-min)/span*100+"%"}}/></div>
       </div>)}
     <p className="font-mono text-sm">{r.rows_in_scope} rows in scope · All sales shown</p>
-    {!!r.missing_amounts && <span className="text-warn">{r.missing_amounts} missing amounts excluded from totals.</span>}
+    {!!r.missing_amounts && <span className="text-muted">{r.missing_amounts} missing amounts excluded from totals.</span>}
   </>;
 }
 
@@ -73,9 +73,9 @@ export default function Decide({source}:{source:File|string}) {
     {field:"city",label:"City",rows:result?.by_city.map(r=>({...r,name:r.city})) ?? []},
   ] as const;
 
-  return <article id="decide" ref={ref} className="unit" data-tone="warn">
+  return <article id="decide" ref={ref} className="unit">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="text-warn">Decide / What if?</h3>
+      <h3>Decide / What if?</h3>
       <span className="micro">{typeof source==="string" ? "Sample sales" : source.name}</span>
     </div>
     <p>Set a price and volume change for the selected rows.</p>
@@ -98,7 +98,7 @@ export default function Decide({source}:{source:File|string}) {
             </label>)}
           </div>
           {(["price","volume"] as const).map(field=><label className="block mt-4" key={field}>
-            <span className="float-right text-warn font-mono">{pct(scenario[field])}</span>
+            <span className="float-right text-muted font-mono">{pct(scenario[field])}</span>
             {field==="price"?"Price change":"Volume change"}
             {field==="volume" && stopped ?
               <button type="button" className="block mt-2" onClick={()=>set({...scenario,volume:0})}>Resume sales</button> :
@@ -122,7 +122,7 @@ export default function Decide({source}:{source:File|string}) {
     {result && !error && groups.map(({field,label,rows})=>rows.length>0 &&
       <details key={field} hidden={pending}><summary>Sales by {field}</summary>
         <div className="overflow-auto max-h-80" tabIndex={0}>
-          <table><thead><tr><th>{label}</th><th className="text-trace">Before</th><th>After</th></tr></thead>
+          <table><thead><tr><th>{label}</th><th>Before</th><th>After</th></tr></thead>
             <tbody>{rows.map(r=><tr key={r.name ?? ""}><td>{r.name ?? "Unspecified"}</td>
               <td>{number(r.before_total)}</td><td>{number(r.after_total)}</td></tr>)}</tbody>
           </table>

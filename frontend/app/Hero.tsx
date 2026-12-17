@@ -112,8 +112,7 @@ export default function Hero() {
     <header className="frame flex items-center justify-between">
       <a className="flex gap-3 items-center text-lg font-bold tracking-tight" href="#top">
         <svg width="40" height="34" viewBox="0 0 40 34" aria-hidden="true">
-          <defs><linearGradient id="logo"><stop stopColor="#ff4fb9"/><stop offset="1" stopColor="#36f3ff"/></linearGradient></defs>
-          <path stroke="url(#logo)" strokeWidth="3.5" strokeLinecap="round" d="M2 15v4M8 9v16M14 3v28M20 11v12M26 6v22M32 12v10M38 16v2"/>
+          <path stroke="#ff4fb9" strokeWidth="3.5" strokeLinecap="round" d="M2 15v4M8 9v16M14 3v28M20 11v12M26 6v22M32 12v10M38 16v2"/>
         </svg>Talk to Your Data
       </a>
       <nav className="flex items-center gap-9 text-sm font-semibold">
@@ -124,7 +123,7 @@ export default function Hero() {
     <div className="display">
       <Scope paused={paused}/>
       <div className="frame message">
-        <h1>Talk to<br/>your data<span className="text-trace">.</span></h1>
+        <h1>Talk to<br/>your data.</h1>
         <p>Ask questions about your CSV, inspect the SQL and forecast monthly trends.</p>
         <a className="action primary" href="#lab">
           <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 13V2M5 7l5-5 5 5M3 12v5h14v-5"/></svg>
@@ -134,7 +133,7 @@ export default function Hero() {
       <div className="scale micro" aria-hidden="true"><span>+1.0</span><span>0.0</span><span>−1.0</span></div>
     </div>
     <div className="frame strip micro flex items-center justify-between">
-      <a href="#story" className="flex items-center gap-3"><span className="text-trace text-xl">↓</span> Scroll to explore</a>
+      <a href="#story" className="flex items-center gap-3"><span className="text-xl">↓</span> Scroll to explore</a>
       <div className="flex items-center gap-6">
         <span className="hidden md:block">CH 01 &nbsp; / &nbsp; Demo signal</span>
         <button className="toggle" onClick={()=>setPaused(!paused)}>{paused ? "Resume" : "Pause"} trace</button>

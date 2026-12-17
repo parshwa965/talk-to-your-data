@@ -7,7 +7,7 @@ export const contentType = "image/png";
 export default function Image() {
   return new ImageResponse(
     <div style={{display:"flex", flexDirection:"column", justifyContent:"center", padding:80,
-      width:"100%", height:"100%", background:"#090d0b", color:"#f3f4eb", fontSize:108, letterSpacing:-5}}>
+      width:"100%", height:"100%", background:"#0a0a0b", color:"#f3f4eb", fontSize:108, letterSpacing:-5}}>
       Talk to Your Data
       <svg width="1040" height="200" viewBox="0 0 1040 200" fill="none" strokeWidth="5">
         <path stroke="#78ff9c" d="M0 100H190L216 80L248 125L285 54L336 149L392 15L450 184L520 52L582 127L632 74L710 100"/>
