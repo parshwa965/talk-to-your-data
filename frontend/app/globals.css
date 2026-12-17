@@ -11,7 +11,7 @@
   --color-warn: #ffc265;
 }
 body { background: var(--color-ink); color: var(--color-paper); }
-h1 { font-size: 8vw; font-weight: 600; letter-spacing: -.055em; }
+
 ::selection { color: var(--color-ink); background: var(--color-trace); }
 
 .frame { width: min(89%, 1600px); margin-inline: auto; }
@@ -36,7 +36,7 @@ a:hover, button:hover { color: var(--color-trace); }
 .message { pointer-events: none; z-index: 1; }
 .message a { pointer-events: auto; }
 .message p { max-width: 25em; font-size: clamp(1rem,1.35vw,1.4rem); line-height: 1.55; color: #bfcbc2; margin: 2rem 0; }
-h1 { font-size: min(9vw,162px); line-height: .93; }
+h1 { font-weight: 600; letter-spacing: -.055em; font-size: min(9vw,162px); line-height: .93; }
 .scale { position: absolute; right: 2%; inset-block: 6%; display: flex; flex-direction: column; align-items: end; justify-content: space-between; pointer-events: none; }
 .strip { height: 78px; }
 .toggle { border: 1px solid var(--color-rule); padding: .65rem 1rem; text-transform: uppercase; letter-spacing: inherit; }
@@ -126,10 +126,30 @@ tr:hover { background: #141f18; }
 .trace svg { width: 100%; height: clamp(190px,25vw,360px); cursor: crosshair; margin-block: .75rem; }
 .trace figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
 .trace strong { color: var(--color-trace); }
-.trace .signal { stroke-width: 1.6; }
-.trace:not(.active) svg { visibility: hidden; }
+.trace .signal { stroke-width: 1.8; }
+
 .active rect { animation: grow .45s ease-out backwards; }
 .active .projection { animation: extend .65s .8s backwards; }
 @keyframes grow { from { transform: scaleY(0); } }
 @keyframes extend { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .trace:not(.active) .signal { animation: none; }
+
+.trail { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; z-index: 3; transition: transform 90ms ease-out; }
+.trail .pulse { width: 70px; stroke-width: 5; }
+.story .pulse path, #lab .pulse path { stroke-dasharray: 1; animation: draw 2.6s ease-in-out infinite alternate; }
+#lab [role=status] path { animation-duration: .7s; }
+.screen .projection { animation: extend .85s .55s backwards; }
+@media (hover:hover) and (pointer:fine) and (min-width:761px) {
+  .screen, .unit { cursor: crosshair; }
+  .unit:hover, .screen:hover { border-color: #588965; }
+}
+@media (max-width:760px) {
+  form input, form select { font-size: 16px; }
+  .trace svg, .scope, .screen { cursor: auto; }
+  .unit form input { width: 100%; }
+}
+@media (max-width:360px) {
+  .strip { gap: .5rem; }
+  .toggle { padding-inline: .4rem; }
+  .screen { padding: .7rem; }
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { animate, useInView, useReducedMotion } from "motion/react";
 import { Pulse } from "./Hero";
 import Trace from "./Trace";
 
@@ -23,20 +24,31 @@ async function request<T>(route:string, file:File, fields:Record<string,string>=
   return res.json();
 }
 
-function Grid({data}:{data:Table}) {
+function Grid({data,forecast=false}:{data:Table,forecast?:boolean}) {
   return <div className="overflow-auto max-h-80">
     <table><caption>{data.rows.length} of {data.count} rows</caption>
       <thead><tr>{data.columns.map(col=><th key={col}>{col}</th>)}</tr></thead>
       <tbody>{data.rows.map((row,i)=><tr key={i}>{row.map((value,j)=>
-        <td key={j}>{typeof value==="number" ? value.toLocaleString("en-US",{maximumFractionDigits:6}) :
+        <td key={j}>{typeof value==="number" ? value.toLocaleString("en-US",{maximumFractionDigits:forecast?0:12}) :
           String(value ?? "—").replace(/T00:00:00\.000$/,"")}</td>)}</tr>)}</tbody>
     </table>
   </div>;
 }
 
 function Metric({label,value}:{label:string,value:number}) {
+  const ref = useRef<HTMLElement>(null);
+  const visible = useInView(ref,{once:true});
+  const reduced = useReducedMotion();
+  useEffect(()=>{
+    if (!visible || reduced) return;
+    const el=ref.current!;
+    const counter=animate(0,value,{duration:.55,onUpdate:n=>{
+      el.textContent=Math.round(n).toLocaleString("en-US");
+    }});
+    return ()=>{ counter.stop(); el.textContent=Math.round(value).toLocaleString("en-US"); };
+  },[visible,reduced,value]);
   return <div><dt className="micro">{label}</dt>
-    <dd>{Math.round(value).toLocaleString("en-US")}</dd></div>;
+    <dd ref={ref}>{Math.round(value).toLocaleString("en-US")}</dd></div>;
 }
 
 function Prediction({data}:{data:Forecast}) {
@@ -49,7 +61,7 @@ function Prediction({data}:{data:Forecast}) {
       <Metric label="Mean absolute error (MAE)" value={mae}/>
     </dl>
     <Trace data={data.history} future={future} mae={mae}/>
-    <Grid data={future}/>
+    <Grid data={future} forecast/>
   </>;
 }
 
@@ -111,6 +123,7 @@ export default function Lab() {
       </article>
       <article className="unit">
         <h3>Ask your data</h3>
+        {forecast && <p>For a forecast without a key, include a future month and year in your question.</p>}
         <p>The provider receives your question, column names and types. A retry also sends the failed SQL and error.</p>
         <form onSubmit={ask}>
           <div className="flex flex-wrap gap-4">

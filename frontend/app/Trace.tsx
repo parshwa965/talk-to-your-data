@@ -21,6 +21,7 @@ export default function Trace({data,future,mae=0}:{data:Table,future?:Table,mae?
   const width = Math.min(90,435/values.length);
   const edge = (side:number)=>[point(end),...bounds.map((_,i)=>point(end+i+1,side*mae))];
   const label = (i:number)=>String(rows[i][0]).replace(/T00:00:00\.000$/,"");
+  const scale = new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1});
   const index = Math.min(hover ?? values.length-1,values.length-1);
 
   return <figure ref={ref} className={visible ? "trace active" : "trace"}>
@@ -49,7 +50,8 @@ export default function Trace({data,future,mae=0}:{data:Table,future?:Table,mae?
       <path d={"M"+x(index)+" 0v240"} stroke="#bdcfc4" strokeDasharray="2 4"/>
       <circle cx={x(index)} cy={y(values[index])} r="4" fill="#fff"/>
     </svg>
-    <div className="flex justify-between gap-4"><span>{label(0)}</span><span>{label(values.length-1)}</span></div>
+    <div className="flex justify-between gap-4"><span>{label(0)}</span>
+      <span>Y {scale.format(low)} – {scale.format(high)}</span><span>{label(values.length-1)}</span></div>
     {future && <p>Solid · observed &nbsp; / &nbsp; Dashed · forecast &nbsp; / &nbsp; Band · ±1 MAE</p>}
   </figure>;
 }

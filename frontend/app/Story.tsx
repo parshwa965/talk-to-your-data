@@ -32,8 +32,8 @@ function Sample({ step }: { step: number }) {
     <strong className="text-4xl">{step===3 ? "299,311" : "163,596"}</strong>
     <svg viewBox="0 0 450 205" className="w-full" aria-label="Monthly sales, 2025">
       <path className="signal" pathLength="1" d="M5 142L36 121L67 119L98 114L129 140L160 143L191 126L222 108L253 112L284 62L315 1L346 155"/>
-      {step===4 && <g className="snap"><path fill="#78ff9c30" d="M346 155L377 76L408 73L439 70V149L408 153L377 156Z"/>
-        <path className="signal" strokeDasharray="5 4" d="M346 155L377 116L408 113L439 110"/></g>}
+      {step===4 && <g className="projection"><path fill="#78ff9c30" d="M346 155L377 86L408 83L439 79V149L408 153L377 156Z"/>
+        <path className="signal" strokeDasharray="5 4" d="M346 155L377 121L408 118L439 114"/></g>}
     </svg>
     <p>{step===3 ? "Jan – Dec 2025" : "Jan – Mar 2026  /  MAE 39,594"}</p>
   </>;
@@ -49,7 +49,7 @@ export default function Story() {
   const [step,setStep] = useState(0);
   const {scrollYProgress} = useScroll({target:ref,offset:["start start","end end"]});
   useMotionValueEvent(scrollYProgress,"change",value=>{
-    if (ref.current!.offsetHeight > innerHeight + 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    if (matchMedia("(min-height:691px) and (prefers-reduced-motion:no-preference)").matches)
       setStep(Math.min(5,Math.floor(value*6)));
   });
   function jump(i:number) {
@@ -61,7 +61,7 @@ export default function Story() {
   return <section id="story" ref={ref}>
     <div className="story frame">
       <div className="flex items-center justify-between">
-        <span className="micro">Sample / Sales.csv</span>
+        <span className="micro">Sales sample</span>
         <Pulse/><a className="micro" href="#lab">Skip to lab ↓</a>
       </div>
       <div className="stage">

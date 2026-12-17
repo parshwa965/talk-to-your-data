@@ -83,7 +83,29 @@ function Scope({ paused }: { paused: boolean }) {
 
 export default function Hero() {
   const [paused, setPaused] = useState(false);
+  const trail = useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const fine = matchMedia("(hover:hover) and (pointer:fine) and (min-width:761px) and (prefers-reduced-motion:no-preference)");
+    let magnet: HTMLElement | null = null;
+    function move(e:PointerEvent) {
+      if (!fine.matches || !(e.target instanceof Element)) return;
+      const target = e.target.closest<HTMLElement>(".action");
+      if (magnet && magnet!==target) magnet.style.transform="";
+      magnet = target;
+      if (target) {
+        const r=target.getBoundingClientRect();
+        target.style.transform="translate("+(e.clientX-r.left-r.width/2)*.09+"px,"+(e.clientY-r.top-r.height/2)*.15+"px)";
+      }
+      const el=trail.current!;
+      el.style.transform="translate("+(e.clientX-64)+"px,"+(e.clientY-6)+"px)";
+      el.getAnimations().forEach(a=>a.cancel());
+      el.animate([{opacity:.35},{opacity:0}],400);
+    }
+    document.addEventListener("pointermove",move);
+    return ()=>document.removeEventListener("pointermove",move);
+  },[]);
   return <section className="hero" id="top">
+    <div ref={trail} className="trail" aria-hidden="true"><Pulse/></div>
     <div className="boot micro" aria-hidden="true"><Pulse/>Calibrating…</div>
     <header className="frame flex items-center justify-between">
       <a className="flex gap-3 items-center text-lg font-bold tracking-tight" href="#top">
@@ -101,7 +123,7 @@ export default function Hero() {
       <Scope paused={paused}/>
       <div className="frame message">
         <h1>Talk to<br/>your data<span className="text-trace">.</span></h1>
-        <p>Upload a CSV. Ask in plain English. See the SQL behind every answer and forecast what comes next.</p>
+        <p>Ask questions about your CSV, inspect the SQL and forecast monthly trends.</p>
         <a className="action primary" href="#lab">
           <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 13V2M5 7l5-5 5 5M3 12v5h14v-5"/></svg>
           Upload CSV
