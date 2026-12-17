@@ -3,6 +3,7 @@
 @theme {
   --font-sans: "Space Grotesk Variable", sans-serif;
   --font-mono: "JetBrains Mono Variable", monospace;
+  --color-cyan: #60e5ff;
   --color-trace: #78ff9c;
   --color-ink: #090d0b;
   --color-paper: #f3f4eb;
@@ -73,7 +74,16 @@ h2 { font-size: clamp(3rem,7vw,8rem); font-weight: 600; line-height: 1; letter-s
 pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .steps { display: grid; grid-template-columns: repeat(6,1fr); }
 .steps button { border-top: 2px solid var(--color-rule); padding: 1rem 0; text-align: left; }
-.steps [aria-current] { color: var(--color-trace); border-color: currentColor; }
+[data-tone=warn] { --tone: var(--color-warn); }
+[data-tone=cyan] { --tone: var(--color-cyan); }
+[data-tone=trace] { --tone: var(--color-trace); }
+.stage-tone, .steps button, .trace strong, dd, th { color: var(--tone,var(--color-trace)); }
+.steps [aria-current], .steps button:hover { border-color: currentColor; }
+.steps [aria-current] { font-weight: 800; text-decoration: underline; text-underline-offset: 5px; }
+.projection { color: var(--color-cyan); }
+.projection .signal { stroke: currentColor; }
+.probe { background: var(--color-cyan); }
+.probe:hover { background: #a3efff; }
 .signal { fill: none; stroke: var(--color-trace); stroke-width: 2; }
 .signal[pathLength] { stroke-dasharray: 1; animation: draw .85s ease-out; }
 .noise { color: var(--color-warn); animation: jitter .45s steps(4) backwards; }
@@ -104,7 +114,7 @@ h3 { font-size: clamp(1.5rem,3vw,2.4rem); font-weight: 600; letter-spacing: -.03
 .unit p { color: var(--color-muted); max-width: 65ch; margin: .5rem 0; }
 .unit p[role=alert], #lab [role=alert] { color: var(--color-warn); padding: 1rem 0; }
 dl { display: flex; flex-wrap: wrap; gap: 1rem 5vw; margin: 1.5rem 0; }
-dd { font: 500 clamp(1.5rem,3vw,3rem) var(--font-mono); color: var(--color-trace); }
+dd { font: 500 clamp(1.5rem,3vw,3rem) var(--font-mono); }
 li { list-style: inside square; line-height: 1.9; }
 li::marker, summary { color: var(--color-trace); }
 details, form, h4 { margin-top: 1.5rem; }
@@ -115,17 +125,17 @@ form label :is(input,select) { width: 100%; margin-top: .4rem; }
 form button[type=button] { border: 1px solid #405048; padding: .65rem 1rem; font-size: .9rem; border-radius: 4px; }
 label:focus-within.action { outline: 2px solid white; outline-offset: 3px; }
 :disabled { opacity: .6; cursor: wait; }
-.unit pre { color: var(--color-trace); }
+.unit pre { color: var(--color-cyan); }
 table { width: 100%; text-align: left; white-space: nowrap; font: .86rem var(--font-mono); }
 th, td, caption { padding: .85rem; border-bottom: 1px solid var(--color-rule); }
-th { color: var(--color-trace); background: #101813; position: sticky; top: 0; }
+th { background: #101813; position: sticky; top: 0; }
 caption { caption-side: bottom; color: var(--color-muted); text-align: right; }
 tr:hover { background: #141f18; }
 
 .trace { font: .8rem var(--font-mono); color: var(--color-muted); margin: 2rem 0; }
 .trace svg { width: 100%; height: clamp(190px,25vw,360px); cursor: crosshair; margin-block: .75rem; }
 .trace figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
-.trace strong { color: var(--color-trace); }
+
 .trace .signal { stroke-width: 1.8; }
 
 .active rect { animation: grow .45s ease-out backwards; }

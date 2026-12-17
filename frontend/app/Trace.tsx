@@ -26,7 +26,7 @@ export default function Trace({data,future,mae=0}:{data:Table,future?:Table,mae?
 
   return <figure ref={ref} className={visible ? "trace active" : "trace"}>
     <figcaption>{data.columns[0]} / {data.columns[1]}
-      <strong>{label(index)} · {values[index].toLocaleString("en-US",{maximumFractionDigits:2})}</strong>
+      <strong data-tone={index > end ? "cyan" : "trace"}>{label(index)} · {values[index].toLocaleString("en-US",{maximumFractionDigits:2})}</strong>
     </figcaption>
     <svg viewBox="0 0 600 240" preserveAspectRatio="none" role="img"
       aria-label={data.columns[1]+" by "+data.columns[0]}
@@ -41,17 +41,17 @@ export default function Trace({data,future,mae=0}:{data:Table,future?:Table,mae?
       {line ? <>
         <polyline pathLength="1" className="signal" points={data.rows.map((_,i)=>point(i)).join(" ")}/>
         {future && <g className="projection">
-          <polygon points={edge(1).concat(edge(-1).reverse()).join(" ")} fill="#78ff9c33"/>
+          <polygon points={edge(1).concat(edge(-1).reverse()).join(" ")} fill="currentColor" fillOpacity=".2"/>
           <polyline className="signal" points={edge(0).join(" ")} strokeDasharray="6 5"/>
         </g>}
       </> : values.map((n,i)=><rect key={i} x={x(i)-width/2} width={width}
         y={Math.min(y(n),y(0))} height={Math.abs(y(0)-y(n))} fill={index===i?"#d2ffdb":"#78ff9c"}
         style={{transformOrigin:"0 "+y(0)+"px",animationDelay:Math.min(600,i*55)+"ms"}}/>)}
       <path d={"M"+x(index)+" 0v240"} stroke="#bdcfc4" strokeDasharray="2 4"/>
-      <circle cx={x(index)} cy={y(values[index])} r="4" fill="#fff"/>
+      <circle cx={x(index)} cy={y(values[index])} r="4" fill={index > end ? "var(--color-cyan)" : "var(--color-trace)"}/>
     </svg>
     <div className="flex justify-between gap-4"><span>{label(0)}</span>
       <span>Y {scale.format(low)} – {scale.format(high)}</span><span>{label(values.length-1)}</span></div>
-    {future && <p>Solid · observed &nbsp; / &nbsp; Dashed · forecast &nbsp; / &nbsp; Band · ±1 MAE</p>}
+    {future && <p><span className="text-trace">Solid · observed</span> / <span className="text-cyan">Dashed · forecast / Band · ±1 MAE</span></p>}
   </figure>;
 }

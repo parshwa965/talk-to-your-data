@@ -25,11 +25,11 @@ async function request<T>(route:string, file:File, fields:Record<string,string>=
 }
 
 function Grid({data,forecast=false}:{data:Table,forecast?:boolean}) {
-  return <div className="overflow-auto max-h-80">
+  return <div className="overflow-auto max-h-80" tabIndex={0} data-tone={forecast ? "cyan" : "trace"}>
     <table><caption>{data.rows.length} of {data.count} rows</caption>
       <thead><tr>{data.columns.map(col=><th key={col}>{col}</th>)}</tr></thead>
       <tbody>{data.rows.map((row,i)=><tr key={i}>{row.map((value,j)=>
-        <td key={j}>{typeof value==="number" ? value.toLocaleString("en-US",{maximumFractionDigits:forecast?0:12}) :
+        <td key={j} className={value == null ? "text-warn" : undefined}>{typeof value==="number" ? value.toLocaleString("en-US",{maximumFractionDigits:forecast?0:12}) :
           String(value ?? "—").replace(/T00:00:00\.000$/,"")}</td>)}</tr>)}</tbody>
     </table>
   </div>;
@@ -56,7 +56,7 @@ function Prediction({data}:{data:Forecast}) {
   const [month,estimate] = future.rows[future.count-1];
   return <>
     <p>{model} · Monthly total of {field}</p>
-    <dl>
+    <dl data-tone="cyan">
       <Metric label={"Estimate / "+String(month).slice(0,7)} value={Number(estimate)}/>
       <Metric label="Mean absolute error (MAE)" value={mae}/>
     </dl>
@@ -114,7 +114,7 @@ export default function Lab() {
     {!upload && notice && <p role="alert">{notice}</p>}
     {upload && <>
       <article className="unit">
-        <h3>Cleaning report</h3>
+        <h3 className="text-trace">Cleaning report</h3>
         <dl><Metric label="Input rows" value={upload.original.rows}/>
           <Metric label="Clean rows" value={upload.cleaned.rows}/>
           <Metric label="Columns" value={upload.preview.columns.length}/></dl>
@@ -122,7 +122,7 @@ export default function Lab() {
         <details><summary>Cleaned data preview</summary><Grid data={upload.preview}/></details>
       </article>
       <article className="unit">
-        <h3>Ask your data</h3>
+        <h3 className="text-cyan">Ask your data</h3>
         {forecast && <p>For a forecast without a key, include a future month and year in your question.</p>}
         <p>The provider receives your question, column names and types. A retry also sends the failed SQL and error.</p>
         <form onSubmit={ask}>
@@ -137,7 +137,7 @@ export default function Lab() {
           <div className="flex gap-3 flex-wrap">
             <input className="grow" aria-label="Question" value={question} onChange={e=>setQuestion(e.target.value)}
               required maxLength={2000} placeholder="Ask a question about your CSV"/>
-            <button className="primary action" disabled={!!busy}>Run probe</button>
+            <button className="primary action probe" disabled={!!busy}>Run probe</button>
           </div>
         </form>
         {problem && <p role="alert">{problem}</p>}
@@ -147,7 +147,7 @@ export default function Lab() {
         {answer?.forecast && <Prediction data={answer.forecast}/>}
       </article>
       <article className="unit">
-        <h3>Three-month forecast</h3>
+        <h3 className="text-cyan">Three-month forecast</h3>
         {notice && <p role="alert">{notice}</p>}
         {forecast && <Prediction data={forecast}/>}
       </article>
