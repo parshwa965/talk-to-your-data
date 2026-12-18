@@ -1,0 +1,127 @@
+{
+  "upload": {
+    "original": {
+      "rows": 147
+    },
+    "cleaned": {
+      "rows": 144
+    },
+    "report": ["Removed 3 Duplicate rows ", "Standardised city names (trimmed spaces, fixed capitalisation)", "Converted amount to numbers (removed ₹ and commas)", "Standardised dates to one format (day/month/year assumed for slash dates)"],
+    "preview": {
+      "columns": ["date", "product", "city", "amount"],
+      "count": 144,
+      "rows": [
+        ["2025-02-20T00:00:00", "Watches", "Mumbai", 26141],
+        ["2025-11-28T00:00:00", "Bags", "Pune", 41828],
+        ["2025-12-23T00:00:00", "Bags", "Pune", 13422],
+        ["2024-06-03T00:00:00", "Shoes", "Pune", 23430],
+        ["2025-12-24T00:00:00", "Watches", "Mumbai", 14731],
+        ["2024-08-26T00:00:00", "Bags", "Pune", 23684],
+        ["2025-02-07T00:00:00", "Shirts", "Pune", 20090],
+        ["2024-07-02T00:00:00", "Shoes", "Pune", 24942],
+        ["2025-06-02T00:00:00", "Shoes", "Pune", 31881],
+        ["2024-01-20T00:00:00", "Shoes", "Nashik", 9155],
+        ["2024-09-09T00:00:00", "Bags", "Pune", 17337],
+        ["2024-04-09T00:00:00", "Watches", "Pune", 12693],
+        ["2024-05-10T00:00:00", "Shirts", "Pune", 17506],
+        ["2025-01-11T00:00:00", "Watches", null, 27886],
+        ["2025-09-04T00:00:00", "Shirts", "Pune", 32472],
+        ["2025-10-06T00:00:00", "Shoes", "Pune", 34911],
+        ["2025-01-12T00:00:00", "Watches", "Mumbai", 21039],
+        ["2025-09-24T00:00:00", "Watches", "Pune", 37113],
+        ["2025-06-15T00:00:00", "Watches", "Pune", 32570],
+        ["2024-05-25T00:00:00", "Shirts", "Nashik", 21678]
+      ]
+    }
+  },
+  "answers": [
+    {
+      "question": "Which city has the highest total sales?",
+      "queries": ["SELECT city, SUM(amount) AS sales\nFROM data\nWHERE city IS NOT NULL\nGROUP BY city\nORDER BY sales DESC"],
+      "result": {
+        "columns": ["city", "sales"],
+        "count": 3,
+        "rows": [
+          ["Pune", 1956582.0],
+          ["Nashik", 652250.0],
+          ["Mumbai", 536312.0]
+        ]
+      }
+    },
+    {
+      "question": "Show total sales by product, highest first",
+      "queries": ["SELECT product, SUM(amount) AS sales\nFROM data\nGROUP BY product\nORDER BY sales DESC"],
+      "result": {
+        "columns": ["product", "sales"],
+        "count": 4,
+        "rows": [
+          ["Watches", 995363.0],
+          ["Shirts", 981508.0],
+          ["Shoes", 900118.0],
+          ["Bags", 830214.0]
+        ]
+      }
+    },
+    {
+      "question": "Now show only for Pune",
+      "queries": ["SELECT product, SUM(amount) AS sales\nFROM data\nWHERE city = 'Pune'\nGROUP BY product\nORDER BY sales DESC"],
+      "result": {
+        "columns": ["product", "sales"],
+        "count": 4,
+        "rows": [
+          ["Watches", 578992.0],
+          ["Shoes", 474773.0],
+          ["Shirts", 459768.0],
+          ["Bags", 443049.0]
+        ]
+      }
+    },
+    {
+      "question": "Show me sales for February 2026",
+      "forecast": {
+        "field": "amount",
+        "date_field": "date",
+        "history": {
+          "columns": ["month", "total"],
+          "count": 24,
+          "rows": [
+            ["2024-01-01T00:00:00", 115215],
+            ["2024-02-01T00:00:00", 105826],
+            ["2024-03-01T00:00:00", 139469],
+            ["2024-04-01T00:00:00", 140705],
+            ["2024-05-01T00:00:00", 110091],
+            ["2024-06-01T00:00:00", 118786],
+            ["2024-07-01T00:00:00", 144043],
+            ["2024-08-01T00:00:00", 140048],
+            ["2024-09-01T00:00:00", 147537],
+            ["2024-10-01T00:00:00", 242967],
+            ["2024-11-01T00:00:00", 142938],
+            ["2024-12-01T00:00:00", 123583],
+            ["2025-01-01T00:00:00", 137862],
+            ["2025-02-01T00:00:00", 159018],
+            ["2025-03-01T00:00:00", 160547],
+            ["2025-04-01T00:00:00", 166064],
+            ["2025-05-01T00:00:00", 140101],
+            ["2025-06-01T00:00:00", 137403],
+            ["2025-07-01T00:00:00", 153578],
+            ["2025-08-01T00:00:00", 171994],
+            ["2025-09-01T00:00:00", 167658],
+            ["2025-10-01T00:00:00", 217847],
+            ["2025-11-01T00:00:00", 299311],
+            ["2025-12-01T00:00:00", 124612]
+          ]
+        },
+        "future": {
+          "columns": ["month", "forecast"],
+          "count": 2,
+          "rows": [
+            ["2026-01-01T00:00:00", 163595.9915867505],
+            ["2026-02-01T00:00:00", 166504.43795042066]
+          ]
+        },
+        "mae": 39593.90730231366,
+        "model": "Linear Regression"
+      }
+    }
+  ]
+}

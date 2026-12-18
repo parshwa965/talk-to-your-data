@@ -1,15 +1,50 @@
+import json
 import os
 import runpy
+from io import BytesIO
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
+from fastapi import UploadFile
 from fastapi.testclient import TestClient
 
-from backend.main import app
+from backend.main import app, checked, read, run_query, table
 
 client = TestClient(app)
 sample = Path("data/sample_sales_dirty.csv").read_bytes()
+
+
+class Demo(TestCase):
+    @patch("backend.main.fix_sql")
+    @patch("backend.main.generate_sql")
+    def test_sample_answers_without_provider(self, generate, fix):
+        demo = json.loads(Path("frontend/app/demo.json").read_text(encoding="utf-8"))
+        raw, cleaned, report = read(UploadFile(file=BytesIO(sample)))
+        self.assertEqual((len(raw), len(cleaned)), (147, 144))
+        self.assertEqual(demo["upload"]["report"], report)
+        self.assertEqual(demo["upload"]["preview"]["rows"],
+                         client.post("/upload", files={"file": sample}).json()["preview"]["rows"])
+        city, products, pune, feb = demo["answers"]
+        for preset in (city, products, pune):
+            safe, sql = checked(preset["queries"][0])
+            self.assertTrue(safe)
+            self.assertEqual(preset["result"], table(run_query(cleaned, sql)))
+        self.assertEqual(city["result"]["rows"][0], ["Pune", 1956582])
+        self.assertEqual(products["result"]["rows"], [
+            ["Watches", 995363], ["Shirts", 981508], ["Shoes", 900118], ["Bags", 830214]])
+        self.assertEqual(pune["result"]["rows"], [
+            ["Watches", 578992], ["Shoes", 474773], ["Shirts", 459768], ["Bags", 443049]])
+        live = client.post("/forecast", files={"file": sample}, data={"months": 2}).json()
+        self.assertEqual(live["history"], feb["forecast"]["history"])
+        for forecast in (live, feb["forecast"]):
+            month, value = forecast["future"]["rows"][-1]
+            self.assertEqual((month[:7], round(value), round(forecast["mae"])), ("2026-02", 166504, 39594))
+        scenario = client.post("/simulate", files={"file": sample},
+                               data={"product": "Watches", "price_change_pct": 10})
+        self.assertAlmostEqual(scenario.json()["delta"], 99536.30)
+        generate.assert_not_called()
+        fix.assert_not_called()
 
 
 class Pipeline(TestCase):
