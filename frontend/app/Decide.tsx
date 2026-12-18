@@ -11,7 +11,7 @@ type Result = Totals & {
 };
 const base = {product:"",city:"",product_field:"",city_field:"",price:0,volume:0};
 const presets = [
-  {label:"Watches +10% price", values:{...base,product:"Watches",price:10}},
+  {label:"Watches price +10%", values:{...base,product:"Watches",price:10}},
   {label:"20% discount in Pune", values:{...base,city:"Pune",price:-20}},
   {label:"Stop selling Bags in Nashik", values:{...base,product:"Bags",city:"Nashik",volume:-100}},
 ];
@@ -23,7 +23,7 @@ function Comparison({result:r}:{result:Result}) {
   const span = Math.max(0,r.before_total,r.after_total)-min || 1;
   return <>
     <div className="flex items-center justify-between gap-3">
-      <dl data-tone="warn"><Metric label="Total sales change" value={r.delta} decimals={2}/></dl>
+      <dl data-tone="warn"><Metric label="Total sales change" value={r.delta} decimals={2} signed/></dl>
       <span className="font-mono text-warn">{r.delta_pct===null ? "Zero baseline" :
         (r.delta_pct>0?"↑ ":r.delta_pct<0?"↓ ":"")+number(Math.abs(r.delta_pct))+"%"}</span>
     </div>

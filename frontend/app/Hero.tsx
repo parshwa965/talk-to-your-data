@@ -125,10 +125,13 @@ export default function Hero() {
       <div className="frame message">
         <h1>Talk to<br/>your data.</h1>
         <p>Ask questions about your CSV, inspect the SQL and forecast monthly trends.</p>
-        <a className="action primary" href="#lab">
+        <div className="hero-actions">
+        <button className="action primary" form="start-demo">Try Demo — no API key needed</button>
+        <a className="action outline-btn" href="#lab">
           <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 13V2M5 7l5-5 5 5M3 12v5h14v-5"/></svg>
           Upload CSV
         </a>
+        </div>
       </div>
       <div className="scale micro" aria-hidden="true"><span>+1.0</span><span>0.0</span><span>−1.0</span></div>
     </div>

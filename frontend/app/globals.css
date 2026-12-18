@@ -40,7 +40,18 @@ a:hover, button:hover { text-decoration: underline; text-underline-offset: 4px; 
 .display::before { content: ""; position: absolute; inset: 0; mask-image: linear-gradient(to right,transparent 3%, black 60%); z-index: -2; }
 .scope { position: absolute; right: 0; width: 62%; height: 100%; cursor: crosshair; mask-image: linear-gradient(to right,transparent, black 19%); }
 .message { pointer-events: none; z-index: 1; }
-.message a { pointer-events: auto; }
+.hero-actions, .presets { display: flex; flex-wrap: wrap; gap: .75rem; }
+.hero-actions > * { pointer-events: auto; }
+.hero-actions { max-width: 31rem; }
+#start-demo { margin: 0; }
+#lab-title { scroll-margin-top: 2rem; }
+#start-demo:empty { display: none; }
+.demo-label, .key-link { font: .85rem/1.6 var(--font-mono); }
+.key-link { display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 4px; }
+.presets { margin-block: 1.25rem; }
+.presets button { border: 1px solid #69696e; padding: .75rem 1rem; border-radius: 6px; text-align: left; }
+.presets button[aria-pressed=true] { border-color: var(--color-trace); background: #161618; }
+.demo-result { font-size: 1.35rem; font-weight: 600; }
 .message p { max-width: 25em; font-size: clamp(1rem,1.35vw,1.4rem); line-height: 1.55; color: var(--color-paper); margin: 2rem 0; }
 h1 { font-weight: 600; letter-spacing: -.055em; font-size: min(9vw,162px); line-height: .93; }
 .scale { position: absolute; right: 2%; inset-block: 6%; display: flex; flex-direction: column; align-items: end; justify-content: space-between; pointer-events: none; }
@@ -52,6 +63,10 @@ h1 { font-weight: 600; letter-spacing: -.055em; font-size: min(9vw,162px); line-
 @keyframes draw { from {stroke-dashoffset: 1} }
 @keyframes reveal { to {opacity: 0; visibility: hidden} }
 @media (max-width: 760px) {
+  .hero-actions { align-items: start; flex-direction: column; }
+  .hero-actions .primary { font-size: .92rem; padding-inline: 1rem; }
+  .presets button, #start-demo { width: 100%; }
+  .presets button { font-size: .91rem; }
   header, .strip { height: 72px; }
   header a:first-child { font-size: 15px; gap: 6px; }
   header svg { width: 30px; }

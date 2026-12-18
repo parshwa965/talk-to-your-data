@@ -6,13 +6,14 @@ import Metric from "./Metric";
 import Decide from "./Decide";
 import { Pulse } from "./Hero";
 import Trace from "./Trace";
+import demo from "./demo.json";
 
 export type Table = {columns: string[], count: number, rows: (number|string|null)[][]};
 type Upload = {original: {rows:number}, cleaned:{rows:number}, report:string[], preview:Table};
 type Forecast = {history:Table, future:Table, mae:number, date_field:string, field:string, model:string};
 type Answer = {queries?:string[], executed_sql?:string, result?:Table, warning?:string, forecast?:Forecast};
 
-function SQL({sql, corrected}:{sql:string, corrected:boolean}) {
+function SQL({sql, corrected, preset}:{sql:string, corrected:boolean, preset:boolean}) {
   const [status,setStatus] = useState("Copy SQL");
   async function copy() {
     try {
@@ -21,7 +22,7 @@ function SQL({sql, corrected}:{sql:string, corrected:boolean}) {
     } catch { setStatus("Select SQL to copy manually"); }
   }
   return <div>
-    <div className="tools"><h4>{corrected ? "Corrected SQL" : "Generated SQL"}</h4>
+    <div className="tools"><h4>{preset ? "Sample SQL" : corrected ? "Corrected SQL" : "Generated SQL"}</h4>
       <button onClick={copy} aria-live="polite">{status}</button>
     </div>
     <pre>{sql}</pre>
@@ -70,6 +71,22 @@ function Prediction({data}:{data:Forecast}) {
   </>;
 }
 
+function AnswerView({answer,preset=false}:{answer:Answer,preset?:boolean}) {
+  const {result,forecast,queries,warning} = answer;
+  return <>
+    {queries?.map((sql,i)=><SQL key={sql} sql={sql} corrected={i>0} preset={preset}/>)}
+    {warning && <p role="alert">{warning}</p>}
+    {result && <>
+      <div className="tools"><h4>Result</h4>
+        <button onClick={()=>download(result)}>Download CSV · {result.rows.length} rows</button>
+      </div>
+      {result.count === 0 && <p className="privacy">No matching rows / Try a broader question.</p>}
+      <Trace data={result}/><Grid data={result}/>
+    </>}
+    {forecast && <Prediction data={forecast}/>}
+  </>;
+}
+
 export default function Lab({sample}:{sample:string}) {
   const [file,setFile] = useState<File>();
   const [upload,setUpload] = useState<Upload>();
@@ -80,29 +97,46 @@ export default function Lab({sample}:{sample:string}) {
   const [notice,setNotice] = useState("");
   const [question,setQuestion] = useState("");
   const [previous,setPrevious] = useState<{previous_question:string,previous_sql:string}>();
+  const [preset,setPreset] = useState<typeof demo.answers[number]>();
+  const isDemo = upload === demo.upload;
 
-  async function load(csv:File) {
+  async function load(csv:File, demoMode=false) {
+    setPreset(undefined);
     setPrevious(undefined);
     setUpload(undefined); setForecast(undefined); setAnswer(undefined);
     setNotice(""); setProblem(""); setQuestion(""); setFile(csv);
     setBusy("Cleaning CSV");
     try {
-      setUpload(await request<Upload>("/upload",csv));
+      setUpload(demoMode ? demo.upload : await request<Upload>("/upload",csv));
       setBusy("Forecasting");
       setForecast(await request<Forecast>("/forecast",csv));
     } catch (e) { setNotice((e as Error).message); }
     finally { setBusy(""); }
   }
 
+  function startDemo(event:React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!busy) load(new File([sample],"sample_sales_dirty.csv",{type:"text/csv"}),true);
+    const title = document.getElementById("lab-title");
+    title?.focus({preventScroll:true});
+    title?.scrollIntoView();
+  }
+
   async function ask(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!file || !question.trim()) return;
     const form = new FormData(event.currentTarget);
+    const key = String(form.get("key")).trim();
+    if (isDemo && !key) {
+      setAnswer(undefined);
+      setProblem("Demo presets are instant. For a custom question, add your own free Gemini key or a DeepSeek key.");
+      return;
+    }
     setBusy("Probing"); setProblem(""); setAnswer(undefined);
     try {
       const response = await request<Answer>("/ask",file,{
         question:question.trim(), provider:String(form.get("provider")), ...previous,
-      },String(form.get("key")).trim());
+      },key);
       setAnswer(response);
       if (response.result && response.executed_sql) {
         setPrevious({previous_question:question.trim(), previous_sql:response.executed_sql});
@@ -112,15 +146,18 @@ export default function Lab({sample}:{sample:string}) {
   }
 
   return <section className="frame" id="lab">
-    <div className="flex items-center justify-between"><h2>Signal lab</h2><Pulse/></div>
+    <div className="flex items-center justify-between"><h2 id="lab-title" tabIndex={-1}>Signal lab</h2><Pulse/></div>
     <p className="privacy">Data is processed in memory. The lab never stores your API key.</p>
     <div className="unit flex flex-wrap items-center justify-between gap-5">
-      <div><h3>{file?.name || "Upload a CSV"}</h3>
-        <p>Up to 10 MiB. Cleaning and forecasts work without an API key.</p></div>
+      <div><h3>{isDemo ? "Sample sales" : file?.name || "Upload a CSV"}</h3>
+        {isDemo ? <p className="demo-label">Demo Mode — precomputed sample answers, no API key used.</p>
+          : <p>Up to 10 MiB. Cleaning and forecasts work without an API key.</p>}</div>
       <div className="flex flex-wrap gap-3">
-      <button className="action outline-btn" disabled={!!busy}
-        onClick={()=>load(new File([sample],"sample_sales_dirty.csv",{type:"text/csv"}))}>Load sample data</button>
-      <label className="action primary relative">{file ? "Replace CSV" : "Select CSV"}
+      {isDemo && <a className="action primary" href="#demo-questions">Try preset questions ↓</a>}
+      <form id="start-demo" onSubmit={startDemo}>
+        {!isDemo && <button className="action primary" disabled={!!busy}>Try Demo — no API key needed</button>}
+      </form>
+      <label className="action outline-btn relative">{isDemo ? "Use your own CSV" : file ? "Replace CSV" : "Select CSV"}
         <input className="absolute inset-0 w-full opacity-0 cursor-pointer" type="file" accept=".csv,text/csv"
           disabled={!!busy} onChange={e=>{const f=e.target.files?.[0]; if(f) load(f); e.target.value="";}}/>
       </label>
@@ -141,19 +178,35 @@ export default function Lab({sample}:{sample:string}) {
         <ul>{upload.report.map(line=><li key={line}>{line}</li>)}</ul>
         <details><summary>Cleaned data preview</summary><Grid data={upload.preview}/></details>
       </article>
+      {isDemo && <article id="demo-questions" className="unit demo-questions">
+        <h3>Explore sample sales</h3>
+        <div className="presets">
+          {demo.answers.map(item=><button key={item.question} aria-pressed={item===preset}
+            disabled={busy==="Probing"} onClick={()=>{
+              setPreset(item);
+              setProblem(""); setAnswer(undefined);
+              if (item.queries) setPrevious({previous_question:item.question, previous_sql:item.queries[0]});
+            }}>{item.question}</button>)}
+        </div>
+        {preset && <div key={preset.question}>
+          <p role="status" className="demo-result">{preset.summary}</p>
+          <AnswerView answer={preset} preset/>
+        </div>}
+      </article>}
       <article className="unit">
-        <h3>Ask your data</h3>
-        {forecast && <p>For a forecast without a key, include a future month and year in your question.</p>}
+        <h3>{isDemo ? "Ask a custom question" : "Ask your data"}</h3>
+        {forecast && !isDemo && <p>For a forecast without a key, include a future month and year in your question.</p>}
         <p>The provider receives your question, column names and types. Follow-ups include the last successful question and SQL. A retry also sends the failed SQL and error.</p>
-        <form onSubmit={ask}>
+        <form onSubmit={ask} key={isDemo ? "demo" : "custom"}>
           <div className="flex flex-wrap gap-4">
             <label>Provider<select name="provider"><option value="gemini">Gemini</option><option value="deepseek">DeepSeek</option></select></label>
             <label className="grow">API key<input type="password" name="key" autoComplete="off" placeholder="For SQL questions only"/></label>
           </div>
-          <div className="flex gap-3 flex-wrap my-5">
+          <a className="key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a free Gemini API key ↗</a>
+          {!isDemo && <div className="flex gap-3 flex-wrap my-5">
             {["How many rows are there?","Show the first 5 rows", "Which columns have missing values?"].map(q=>
               <button type="button" key={q} onClick={()=>setQuestion(q)}>{q}</button>)}
-          </div>
+          </div>}
           <div className="flex gap-3 flex-wrap">
             <input className="grow" aria-label="Question" value={question} onChange={e=>setQuestion(e.target.value)}
               required maxLength={2000} placeholder="Ask a question about your CSV"/>
@@ -161,16 +214,7 @@ export default function Lab({sample}:{sample:string}) {
           </div>
         </form>
         {problem && <p role="alert">{problem}</p>}
-        {answer?.queries?.map((sql,i)=><SQL key={i} sql={sql} corrected={i>0}/>)}
-        {answer?.warning && <p role="alert">{answer.warning}</p>}
-        {answer?.result && <>
-          <div className="tools"><h4>Result</h4>
-            <button onClick={()=>download(answer.result!)}>Download CSV · {answer.result.rows.length} rows</button>
-          </div>
-          {answer.result.count === 0 && <p className="privacy">No matching rows / Try a broader question.</p>}
-          <Trace data={answer.result}/><Grid data={answer.result}/>
-        </>}
-        {answer?.forecast && <Prediction data={answer.forecast}/>}
+        {answer && <AnswerView answer={answer}/>}
       </article>
       <article className="unit">
         <h3>Three-month forecast</h3>
@@ -179,7 +223,7 @@ export default function Lab({sample}:{sample:string}) {
       </article>
     </>}
 
-    {busy !== "Cleaning CSV" && <Decide source={upload && file ? file : sample}/>}
+    {busy !== "Cleaning CSV" && <Decide key={isDemo ? "demo" : "lab"} source={upload && file ? file : sample}/>}
     <footer className="flex justify-between micro py-8"><span>Talk to Your Data</span><a href="#top">Back to top ↑</a></footer>
   </section>;
 }

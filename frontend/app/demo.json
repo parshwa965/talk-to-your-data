@@ -37,6 +37,7 @@
   "answers": [
     {
       "question": "Which city has the highest total sales?",
+      "summary": "Pune leads with 1,956,582 in sales.",
       "queries": ["SELECT city, SUM(amount) AS sales\nFROM data\nWHERE city IS NOT NULL\nGROUP BY city\nORDER BY sales DESC"],
       "result": {
         "columns": ["city", "sales"],
@@ -50,6 +51,7 @@
     },
     {
       "question": "Show total sales by product, highest first",
+      "summary": "Product sales across all cities",
       "queries": ["SELECT product, SUM(amount) AS sales\nFROM data\nGROUP BY product\nORDER BY sales DESC"],
       "result": {
         "columns": ["product", "sales"],
@@ -64,6 +66,7 @@
     },
     {
       "question": "Now show only for Pune",
+      "summary": "Product sales in Pune",
       "queries": ["SELECT product, SUM(amount) AS sales\nFROM data\nWHERE city = 'Pune'\nGROUP BY product\nORDER BY sales DESC"],
       "result": {
         "columns": ["product", "sales"],
@@ -78,6 +81,7 @@
     },
     {
       "question": "Show me sales for February 2026",
+      "summary": "February 2026 · ML estimate",
       "forecast": {
         "field": "amount",
         "date_field": "date",
