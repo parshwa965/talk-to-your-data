@@ -4,9 +4,23 @@ Upload a CSV, ask questions in plain English, get exact answers with
 visible SQL and auto-charts. Built for non-technical data owners who
 have Excel/CSV data but no analyst.
 
-**Live demo:** https://talk-to-your-data-ef86sct3dpxpx34sz86pqq.streamlit.app
-(bring your own free Gemini API key from aistudio.google.com/apikey,
-or a DeepSeek key — paste it in the sidebar; it stays in your session only)
+## Demo Mode (v2)
+
+Choose **Try Demo — no API key needed** in the hero or Signal lab.
+Review the cleaning report (147 → 144 rows), then try the product totals
+and **Now show only for Pune**. The four presets use precomputed sample
+answers, including the February estimate. They never contact an AI provider.
+The three-month forecast and DECIDE scenarios run live through FastAPI
+without a key. Custom demo questions require your own
+[free Gemini key](https://aistudio.google.com/apikey) or DeepSeek key.
+
+For a local demo, run `python -m pip install -r backend/requirements.txt`
+and `python -m uvicorn backend.main:app --port 8000` from the repository root.
+In a second terminal, run `npm ci` and `npm run dev` inside `frontend/`,
+then open [localhost:3000](http://localhost:3000).
+
+[Streamlit fallback](https://talk-to-your-data-ef86sct3dpxpx34sz86pqq.streamlit.app)
+uses your own provider key for SQL questions.
 
 ## Why this is different
 Other tools just answer. This app first profiles and cleans dirty data
@@ -43,7 +57,7 @@ Safety: delete request blocked; unknown column (profit) returns
 Python, Streamlit, Pandas, DuckDB, Plotly, Gemini/DeepSeek LLM APIs
 (provider-agnostic, visitor key in sidebar), scikit-learn
 
-## Run locally
+## Run Streamlit locally
 pip install -r requirements.txt
 cp .env.example .env   # add your own API key
 streamlit run app.py
